@@ -296,7 +296,7 @@ func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
 	i := snapshotIndex(p, toHeight)
-	s := &p.Snapshots[i]
+	s := p.Snapshots[i]
 	if s.Revoked {
 		panic("this snapshot was revoked")
 	}
@@ -314,7 +314,7 @@ func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
 			panic("already confirmed by this address")
 		}
 	}
-	s.Confirmed = append(s.Confirmed, caller)
+	p.Snapshots[i].Confirmed = append(p.Snapshots[i].Confirmed, caller)
 	chain.Emit(EventConfirmed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
 }
 

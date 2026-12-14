@@ -15,7 +15,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **32** (realm 18, example realm 3, collector 11) |
+| Tests | **33** (realm 18, example realm 3, collector 12) |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
@@ -172,7 +172,7 @@ scripts/test.sh     runs every test and the Gno linter
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (18 tests), example realm (3), collector (11), plus gno lint
+scripts/test.sh   # realm (18 tests), example realm (3), collector (12), plus gno lint
 ```
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.

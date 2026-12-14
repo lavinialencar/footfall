@@ -83,6 +83,11 @@ class Indexer:
                 # response too large for the connection: ask the caller to split
                 return {"errors": [{"extensions": {"code": "MAX_ELEMENTS_REACHED"}}]}
             except (urllib.error.URLError, OSError) as e:
+                reason = getattr(e, "reason", e)
+                timed_out = isinstance(reason, TimeoutError) or "timed out" in str(reason)
+                if attempt == 3 and not timed_out:
+                    # refused, DNS, TLS: the indexer is down, splitting would not help
+                    raise SystemExit(f"indexer unreachable: {e}")
                 if attempt == 3:
                     # the indexer drops heavy queries: let the caller split the window
                     return {"errors": [{"extensions": {"code": "MAX_ELEMENTS_REACHED"}},

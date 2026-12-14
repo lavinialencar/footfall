@@ -49,6 +49,14 @@ This is the real output for that snapshot, run on 2026-12-14 against Onyx. `-1` 
 
 `MATCH` means the published numbers are exactly what the public chain data gives. Any `DIFF` line shows the field, the stored value and the recomputed one.
 
+After a `MATCH`, co-sign the snapshot on-chain so the next reader sees it was checked:
+
+```
+Confirm("onyx", "gno.land/r/gnoland/wugnot", 1861186, "ce083e21bbfcdd64f09f26176e321a401c09b0a3075088d47b064ee5f708612c")
+```
+
+The leaderboard shows ✓ and the number of confirmations. The attestor cannot confirm its own snapshot.
+
 ## 4. If it does not match
 
 Put the objection on-chain, where everyone who opens the realm's page will see it:

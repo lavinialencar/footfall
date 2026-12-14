@@ -100,3 +100,28 @@ class Helpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Network(unittest.TestCase):
+    def test_outage_fails_fast(self):
+        import urllib.error
+        import urllib.request
+        calls = []
+
+        def refuse(*a, **k):
+            calls.append(1)
+            raise urllib.error.URLError(ConnectionRefusedError("Connection refused"))
+
+        old_open, old_sleep = urllib.request.urlopen, ff.time.sleep
+        urllib.request.urlopen, ff.time.sleep = refuse, lambda s: None
+        try:
+            with self.assertRaises(SystemExit) as e:
+                list(ff.Indexer("http://127.0.0.1:9/graphql/query").calls("gno.land/r/x/y", 1, 100000))
+            self.assertIn("unreachable", str(e.exception))
+            self.assertEqual(len(calls), 4)  # retried, then stopped: no splitting
+        finally:
+            urllib.request.urlopen, ff.time.sleep = old_open, old_sleep
+
+
+if __name__ == "__main__":
+    unittest.main()
