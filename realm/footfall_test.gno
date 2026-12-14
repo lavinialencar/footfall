@@ -422,6 +422,6 @@ func TestMilestones(cur realm, t *testing.T) {
 	attest(cur, app, 1, 10, 60, 25) // helper: organic users = mau-1, organic share 90%
 	page := Render(net + ":" + app)
 	uassert.True(t, strings.Contains(page, "## Milestone check"))
-	uassert.True(t, strings.Contains(page, "| Calls to the realm | 900 | met 500 | not yet 1,500 |"))
+	uassert.True(t, strings.Contains(page, "| Transactions calling the realm directly | 900 | met 500 | not yet 1,500 |"))
 	uassert.True(t, strings.Contains(page, "| Runs on mainnet | no |"))
 }

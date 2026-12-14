@@ -338,14 +338,14 @@ func fmtRatio(p int64) string {
 }
 
 // milestones checks the latest snapshot against the usage thresholds of the
-// Gnome Tavern continuity bonus (months 3 and 6). Team wallets do not count
+// Gnome Tavern Builder Retention Prize (months 3 and 6). Team wallets do not count
 // there, so organic numbers are used whenever the team is known.
 func milestones(b *strings.Builder, p *Project, s Snapshot) {
 	users, mau, calls, basis := s.Users, s.MAU, s.Calls, "all wallets: the team is not known, so these can include it"
 	if s.OrganicUsers != NA {
 		users, mau, calls, basis = s.OrganicUsers, s.OrganicMAU, s.Calls*s.OrganicShare/1000, "organic only: team wallets and wallets they funded are left out"
 	}
-	b.WriteString("## Milestone check: Gnome Tavern continuity bonus\n\n")
+	b.WriteString("## Milestone check: Gnome Tavern Builder Retention Prize\n\n")
 	b.WriteString("Latest snapshot, " + basis + ". Unique addresses and calls are counted within the snapshot's range.\n\n")
 	b.WriteString("| Requirement | This realm | Month 3 | Month 6 |\n|---|---|---|---|\n")
 	onMain := "no"
@@ -357,8 +357,8 @@ func milestones(b *strings.Builder, p *Project, s Snapshot) {
 		b.WriteString("| " + name + " | " + fmtInt(v) + " | " + mark(v >= m3) + " " + fmtInt(m3) + " | " + mark(v >= m6) + " " + fmtInt(m6) + " |\n")
 	}
 	row("Unique addresses", users, 50, 100)
-	row("Calls to the realm", calls, 500, 1500)
-	row("Monthly active", mau, 20, 50)
+	row("Transactions calling the realm directly", calls, 500, 1500)
+	row("Monthly active addresses", mau, 20, 50)
 	b.WriteString("\n")
 }
 
