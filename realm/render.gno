@@ -6,7 +6,7 @@ import (
 )
 
 // base is this realm's gnoweb path, for links.
-const base = "/r/" + string(Admin) + "/footfall/v3"
+const base = "/r/" + string(Admin) + "/footfall/v4"
 
 func backLink() string {
 	return "[Back to all realms](" + base + ")\n"
@@ -37,47 +37,58 @@ func renderHome() string {
 	b.WriteString("Anyone can rerun the [open-source collector](" + repo + "), get the same hash, ")
 	b.WriteString("and file a `Dispute` here if it does not match.\n\n")
 
-	rows := leaderboard()
-	b.WriteString("## Realms by organic monthly active users (" + strconv.Itoa(projects.Size()) + ")\n\n")
-	if len(rows) == 0 {
-		b.WriteString("No realm measured yet.\n\n")
-	} else {
-		b.WriteString("| Realm | Network | Monthly active | Organic | Trend | Week-1 retention | Busiest wallet | As of |\n")
-		b.WriteString("|---|---|---|---|---|---|---|---|\n")
-		for _, p := range rows {
-			link := "[" + shortPath(p.Path) + "](" + base + ":" + p.Key() + ")"
-			s, ok := latestOf(p)
-			if !ok {
-				b.WriteString("| " + link + " | " + p.Network + " | waiting for a snapshot | | | | | |\n")
-				continue
-			}
-			b.WriteString("| " + link + " | " + p.Network + " | " + fmtInt(s.MAU) + " | " + fmtCount(s.OrganicMAU) +
-				" | " + trend(p) + " | " + fmtRatio(s.RetentionW1) + " | " + fmtPermille(s.Top1Share) +
-				warnFlag(s) + " | " + s.Date + " |\n")
-		}
-		b.WriteString("\nOrganic = not a wallet the realm owner declared as team, and not funded by one. ")
-		b.WriteString("n/a = team not declared, or not enough weeks of data yet. ")
-		b.WriteString("Counts direct calls to the realm (`MsgCall`).\n\n")
-	}
+	measured, unknown := leaderboard()
+	b.WriteString("Counts direct calls to the realm (`MsgCall`). " + strconv.Itoa(projects.Size()) + " realms registered.\n\n")
+	b.WriteString("## Ranked by organic monthly active users\n\n")
+	b.WriteString("Organic = not the team, and not a wallet the team funded. The team is declared on-chain, ")
+	b.WriteString("or is the namespace owner for `gno.land/r/g1...` realms.\n\n")
+	table(&b, measured, "No realm with a known team yet.")
+	b.WriteString("## Team not declared\n\n")
+	b.WriteString("Organic numbers need a declared team, so these are ranked by all monthly active users. ")
+	b.WriteString("The owner can fix that with one `SetTeam` call.\n\n")
+	table(&b, unknown, "None.")
+	b.WriteString("⚠ = a warning on the realm's page. ⚑ = disputed snapshot.\n\n")
 
 	b.WriteString("## Use it\n\n")
 	b.WriteString("1. **Register your realm:** `Register(\"" + HomeNetwork + "\", \"gno.land/r/<your address>/app\")`, from the address that owns the namespace.\n")
 	b.WriteString("2. **Declare your team:** `SetTeam(network, path, \"g1...,g1...\")`. Their calls, and calls from wallets they funded, stop counting as organic.\n")
 	b.WriteString("3. **Get measured:** the collector attests a snapshot each week.\n")
 	b.WriteString("4. **Show it:** in your own realm, `footfall.Badge(\"gno.land/r/you/app\")` returns a live line like:\n\n")
-	if ex := example(); ex != "" {
+	if ex := example(measured, unknown); ex != "" {
 		b.WriteString("> " + ex + "\n\n")
 	}
-	b.WriteString("Read API: `Latest`, `History`, `MAUs`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `SnapshotLine`.\n")
+	b.WriteString("Read API: `Latest`, `History`, `MAUs`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `SnapshotLine`, `SnapshotMethod`.\n")
 	return b.String()
 }
 
-// example returns a real badge from the leaderboard leader, if any.
-func example() string {
-	rows := leaderboard()
+func table(b *strings.Builder, rows []*Project, empty string) {
+	if len(rows) == 0 {
+		b.WriteString(empty + "\n\n")
+		return
+	}
+	b.WriteString("| Realm | Network | Monthly active | Organic | Trend | Week-1 retention | Busiest wallet | As of |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|\n")
 	for _, p := range rows {
-		if _, ok := latestOf(p); ok {
-			return BadgeOn(p.Network, p.Path)
+		link := "[" + shortPath(p.Path) + "](" + base + ":" + p.Key() + ")"
+		s, ok := latestOf(p)
+		if !ok {
+			b.WriteString("| " + link + " | " + p.Network + " | waiting for a snapshot | | | | | |\n")
+			continue
+		}
+		b.WriteString("| " + link + " | " + p.Network + " | " + fmtInt(s.MAU) + " | " + fmtCount(s.OrganicMAU) +
+			" | " + trend(p) + " | " + fmtRatio(s.RetentionW1) + " | " + fmtPermille(s.Top1Share) +
+			warnFlag(s) + " | " + s.Date + " |\n")
+	}
+	b.WriteString("\n")
+}
+
+// example returns a real badge, preferring a realm with organic numbers.
+func example(measured, unknown []*Project) string {
+	for _, rows := range [][]*Project{measured, unknown} {
+		for _, p := range rows {
+			if _, ok := latestOf(p); ok {
+				return BadgeOn(p.Network, p.Path)
+			}
 		}
 	}
 	return ""
@@ -94,8 +105,10 @@ func renderProject(key string) string {
 	b.WriteString("`" + p.Path + "` on **" + p.Network + "**, registered at block " + fmtInt(p.Height) + "\n\n")
 	if p.Team != "" {
 		b.WriteString("Team declared on-chain by `" + p.TeamBy.String() + "`: " + strconv.Itoa(len(strings.Split(p.Team, ","))) + " wallet(s).\n\n")
+	} else if ns := namespaceAddress(p.Path); ns != "" {
+		b.WriteString("No team declared: the namespace owner `" + ns.String() + "` counts as the team.\n\n")
 	} else {
-		b.WriteString("Team not declared: organic numbers are n/a unless the namespace is an address.\n\n")
+		b.WriteString("Team not declared, so organic numbers are n/a. The owner can declare it with `SetTeam`.\n\n")
 	}
 	s, ok := latestOf(p)
 	if !ok {
@@ -178,10 +191,14 @@ func warnings(s Snapshot) string {
 }
 
 func warnFlag(s Snapshot) string {
+	f := ""
 	if warnings(s) != "" {
-		return " ⚠"
+		f += " ⚠"
 	}
-	return ""
+	if len(s.Disputes) > 0 {
+		f += " ⚑ " + strconv.Itoa(len(s.Disputes))
+	}
+	return f
 }
 
 // trend compares the latest monthly active users with the previous snapshot.
@@ -205,17 +222,26 @@ func trend(p *Project) string {
 	return "="
 }
 
-// leaderboard returns up to 50 projects, by organic monthly active users
-// (monthly active when organic is n/a), highest first. Registration is
-// limited to attestors and namespace owners, and capped, so this stays small.
-func leaderboard() []*Project {
-	var rows []*Project
+// leaderboard splits the projects in two lists of up to 50 each: realms with
+// organic numbers, by organic monthly active users, and realms whose team is
+// unknown, by monthly active users. Not declaring a team never ranks a realm
+// above one that did. Registration is capped, so this stays small.
+func leaderboard() (measured, unknown []*Project) {
 	projects.Iterate("", "", func(_ string, v any) bool {
-		rows = append(rows, v.(*Project))
+		p := v.(*Project)
+		if s, ok := latestOf(p); ok && s.OrganicMAU != NA {
+			measured = append(measured, p)
+		} else {
+			unknown = append(unknown, p)
+		}
 		return false
 	})
+	return top(measured, true), top(unknown, false)
+}
+
+func top(rows []*Project, organic bool) []*Project {
 	for i := 1; i < len(rows); i++ {
-		for j := i; j > 0 && rank(rows[j]) > rank(rows[j-1]); j-- {
+		for j := i; j > 0 && rank(rows[j], organic) > rank(rows[j-1], organic); j-- {
 			rows[j], rows[j-1] = rows[j-1], rows[j]
 		}
 	}
@@ -225,12 +251,12 @@ func leaderboard() []*Project {
 	return rows
 }
 
-func rank(p *Project) int64 {
+func rank(p *Project, organic bool) int64 {
 	s, ok := latestOf(p)
 	if !ok {
 		return -1
 	}
-	if s.OrganicMAU != NA {
+	if organic {
 		return s.OrganicMAU
 	}
 	return s.MAU

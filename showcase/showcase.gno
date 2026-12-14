@@ -1,13 +1,13 @@
-// Package demo is a tiny realm that embeds Footfall, to show how any
+// Package example is a tiny realm that embeds Footfall, to show how any
 // realm can display live, verifiable traction by importing it: one line per
 // realm, read straight from the Footfall registry on every render.
-package demo
+package example
 
 import (
 	"strconv"
 	"strings"
 
-	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"
+	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
 )
 
 // tracked are the realms this page shows, as network and path.

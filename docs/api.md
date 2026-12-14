@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3` on Onyx. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
+Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4` on Onyx. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
 
 ## Read, from any realm or with `vm/qeval`
 
@@ -20,6 +20,9 @@ These are plain functions: no transaction, no fee.
 | `IsAttestor(addr address) bool` | whether an address may publish snapshots |
 | `Count() int` | number of registered projects |
 | `SnapshotLine(network, path string, toHeight int64) string` | one snapshot as a single line of numbers, used by `verify` |
+| `SnapshotMethod(network, path string, toHeight int64) string` | the method a snapshot was computed with |
+
+`SnapshotMethod(network, path, toHeight)` returns that snapshot's method string, so `verify` recomputes with the same options and notices when the team changed since.
 
 `SnapshotLine` returns, separated by spaces: from height, to height, calls, wallets, weekly active, monthly active, organic users, organic monthly active, organic share, week-1 retention, busiest wallet share, data hash, revoked.
 
@@ -46,10 +49,10 @@ These are plain functions: no transaction, no fee.
 
 | Function | Who can call it | What it does |
 |---|---|---|
-| `Register(network, path)` | an attestor; or, on Onyx, the owner of the realm's address namespace | adds a realm to the registry |
-| `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated |
+| `Register(network, path)` | an attestor; or, on Onyx, the owner of the realm's address namespace | adds a realm to the registry; a namespace owner can register up to 10 |
+| `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the namespace owner has declared it, only the owner can change it |
 | `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor | publishes a snapshot; ranges must move forward |
-| `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot |
+| `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10 |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
@@ -60,5 +63,5 @@ Every write emits an event (`Registered`, `TeamSet`, `Attested`, `Disputed`, `Re
 
 | Path | Shows |
 |---|---|
-| `/r/.../footfall/v3` | the leaderboard, ranked by organic monthly active wallets (monthly active when organic is n/a) |
-| `/r/.../footfall/v3:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |
+| `/r/.../footfall/v4` | the leaderboard in two parts: realms with a known team, by organic monthly active wallets; then realms without one, by monthly active wallets. ⚠ marks a warning, ⚑ a disputed snapshot |
+| `/r/.../footfall/v4:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |

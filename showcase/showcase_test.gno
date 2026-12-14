@@ -1,11 +1,11 @@
-package demo
+package example
 
 import (
 	"strings"
 	"testing"
 
 	"gno.land/p/nt/uassert/v0"
-	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"
+	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
 )
 
 const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

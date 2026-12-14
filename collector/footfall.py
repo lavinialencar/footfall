@@ -20,7 +20,7 @@ the public indexer and compare it with what is stored on-chain.
 Standard library only. Python 3.9+.
 
     footfall.py report  gno.land/r/gnoswap/router --network mainnet
-    footfall.py attest  gno.land/r/ns/app --footfall gno.land/r/.../footfall/v3
+    footfall.py attest  gno.land/r/ns/app --footfall gno.land/r/.../footfall/v4
     footfall.py verify  gno.land/r/ns/app --to-height 1860065
 """
 
@@ -54,7 +54,7 @@ NETWORKS = {
 }
 
 # where the Footfall realm lives
-FOOTFALL_PKG = "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"
+FOOTFALL_PKG = "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
 FOOTFALL_NET = "onyx"
 
 DAY = 86400
@@ -166,7 +166,8 @@ class Indexer:
             errs = res.get("errors") or []
             if any(e.get("extensions", {}).get("code") == "MAX_ELEMENTS_REACHED" for e in errs):
                 if hi <= lo:
-                    raise SystemExit(f"block {lo} exceeds the indexer limits")
+                    down = [e["message"] for e in errs if "unreachable" in e.get("message", "")]
+                    raise SystemExit(down[0] if down else f"block {lo} exceeds the indexer limits")
                 mid = (lo + hi) // 2
                 stack.append((mid + 1, hi))
                 stack.append((lo, mid))
@@ -301,7 +302,7 @@ def compute(calls, now, team=frozenset(), funded=frozenset(), steps=(), start=No
     for u, w in first.items():
         cohorts[w].append(u)
     retention = []
-    for w in sorted(cohorts, reverse=True)[:8]:
+    for w in sorted(cohorts, reverse=True)[-8:]:  # the 8 most recent, oldest first
         members = cohorts[w]
         row = {"cohort_weeks_ago": w, "size": len(members), "returned": []}
         for k in range(1, 5):
@@ -574,9 +575,22 @@ def cmd_verify(a, log):
     onchain["data_hash"], revoked = f[11], f[12] == "true"
     print(f"On-chain snapshot {a.realm} ({a.network}), blocks {onchain['from']:,} to {onchain['to']:,}"
           + (" [revoked]" if revoked else ""))
+    # recompute with the options the snapshot was made with
+    try:
+        method = qeval_string(rpc, f"{a.footfall}.SnapshotMethod({gno_str(a.network)}, {gno_str(a.realm)}, {a.to_height})")
+    except SystemExit:
+        method = ""
+    if method:
+        print(f"  method: {method}")
+    no_funded = a.no_funded or "funded=off" in method
 
-    r = collect(a.realm, a.network, onchain["from"], onchain["to"], a.days, [], a.no_funded,
+    r = collect(a.realm, a.network, onchain["from"], onchain["to"], a.days, [], no_funded,
                 (), a.footfall, True, log, strict=True)
+    then = re.search(r"team=(\S+)", method)
+    now = re.search(r"team=(\S+)", r["method"])
+    if then and now and then.group(1) != now.group(1):
+        print(f"  note: the team changed since this snapshot (then {then.group(1)}, now {now.group(1)}), "
+              "so organic numbers and the hash are expected to differ")
     m = r["metrics"]
     mine = {"calls": m["calls"], "users": m["users"], "wau": m["wau"], "mau": m["mau"],
             "organic_users": count_or_na(m["organic_users"]), "organic_mau": count_or_na(m["organic_mau"]),

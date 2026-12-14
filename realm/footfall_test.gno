@@ -1,6 +1,7 @@
 package footfall
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -245,4 +246,85 @@ func TestOtherNetworkHeights(cur realm, t *testing.T) {
 	// on this chain, a range that ends in the future is refused
 	register(cur, app)
 	uassert.AbortsContains(t, cur, "future", func() { attest(cur, app, 1, 999999999, 5, 4) })
+}
+
+func attestNA(cur realm, p string, from, to, users, mau int64) {
+	Attest(cross(cur), net, p, from, to, "2026-12-15",
+		1000, users, mau/2, mau, NA, NA, NA, 420, 120,
+		"Swap:700:30", "footfall/0.2.0 net=onyx team=0:e3b0c44298fc", hash)
+}
+
+func TestRankingSplit(cur realm, t *testing.T) {
+	big, small := path("rank-big"), path("rank-small")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, big)
+	register(cur, small)
+	attestNA(cur, big, 1, 10, 200, 100) // 100 monthly active, team unknown
+	attest(cur, small, 1, 10, 6, 5)      // 5 monthly active, 4 organic
+
+	home := Render("")
+	iSmall := strings.Index(home, "onyx:"+small)
+	iBig := strings.Index(home, "onyx:"+big)
+	split := strings.Index(home, "## Team not declared")
+	// a realm with a known team ranks above a bigger one whose team is unknown
+	uassert.True(t, iSmall > 0 && iSmall < split && split < iBig)
+	uassert.True(t, strings.Contains(home, "Footfall: **"))
+}
+
+func TestDisputeOncePerAddress(cur realm, t *testing.T) {
+	app := path("dispute-once")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	Dispute(cross(cur), net, app, 10, "users differ")
+	uassert.AbortsContains(t, cur, "one dispute per address", func() { Dispute(cross(cur), net, app, 10, "again") })
+	uassert.True(t, strings.Contains(Render(""), "⚑ 1"))
+}
+
+func TestTeamRules(cur realm, t *testing.T) {
+	own := "gno.land/r/" + alice.String() + "/rules"
+	testing.SetRealm(testing.NewUserRealm(alice))
+	register(cur, own)
+	SetTeam(cross(cur), net, own, bob.String()+","+bob.String())
+	uassert.Equal(t, bob.String(), Team(net, own)) // duplicates dropped
+
+	// the owner declared it, so an attestor cannot overwrite it
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	uassert.AbortsContains(t, cur, "only the owner can change it", func() { SetTeam(cross(cur), net, own, "") })
+
+	// for an address namespace without a team, the page names the owner as the team
+	bare := "gno.land/r/" + alice.String() + "/bare"
+	testing.SetRealm(testing.NewUserRealm(alice))
+	register(cur, bare)
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	attest(cur, bare, 1, 10, 5, 4)
+	uassert.True(t, strings.Contains(Render(net+":"+bare), "the namespace owner `"+alice.String()+"` counts as the team"))
+}
+
+func TestAttestRules(cur realm, t *testing.T) {
+	app := path("rules")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	uassert.AbortsContains(t, cur, "date must be", func() {
+		Attest(cross(cur), net, app, 1, 10, "2026-13-01", 10, 5, 2, 4, 4, 3, 900, 420, 120, "", "m", hash)
+	})
+	uassert.AbortsContains(t, cur, "inconsistent organic counts", func() {
+		Attest(cross(cur), net, app, 1, 10, "2026-12-15", 10, 5, 2, 4, 4, 3, NA, 420, 120, "", "m", hash)
+	})
+	uassert.AbortsContains(t, cur, "inconsistent counts", func() {
+		Attest(cross(cur), net, app, 1, 10, "2026-12-15", 0, 0, 0, 0, NA, NA, NA, NA, 100, "", "m", hash)
+	})
+	attest(cur, app, 1, 10, 5, 4)
+	uassert.Equal(t, "footfall/0.2.0 net=onyx", SnapshotMethod(net, app, 10))
+}
+
+func TestRegisterCap(cur realm, t *testing.T) {
+	carol := testutils.TestAddress("carol")
+	testing.SetRealm(testing.NewUserRealm(carol))
+	for i := 0; i < 10; i++ {
+		register(cur, "gno.land/r/"+carol.String()+"/app"+strconv.Itoa(i))
+	}
+	uassert.AbortsContains(t, cur, "at most 10 realms", func() { register(cur, "gno.land/r/"+carol.String()+"/app10") })
 }

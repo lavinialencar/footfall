@@ -37,6 +37,7 @@ const (
 	maxTeam     = 20
 	maxDisputes = 10
 	maxProjects = 500
+	maxPerOwner = 10 // realms a namespace owner can register without an attestor
 )
 
 const (
@@ -116,6 +117,9 @@ func Register(cur realm, network, path string) {
 	if projects.Has(k) {
 		panic("already registered: " + k)
 	}
+	if !IsAttestor(caller) && registeredBy(caller) >= maxPerOwner {
+		panic("a namespace owner can register at most 10 realms")
+	}
 	if projects.Size() >= maxProjects {
 		panic("registry is full")
 	}
@@ -134,18 +138,25 @@ func Register(cur realm, network, path string) {
 func SetTeam(cur realm, network, path, wallets string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
-	if !IsAttestor(caller) && !(network == HomeNetwork && ownsNamespace(caller, path)) {
+	owner := network == HomeNetwork && ownsNamespace(caller, path)
+	if !IsAttestor(caller) && !owner {
 		panic("only an attestor or the namespace owner can set the team of " + path)
 	}
+	// once the namespace owner has declared the team, only the owner changes it
+	if !owner && p.TeamBy != "" && network == HomeNetwork && ownsNamespace(p.TeamBy, path) {
+		panic("the namespace owner declared this team; only the owner can change it")
+	}
 	var clean []string
+	seen := map[string]bool{}
 	for _, w := range strings.Split(wallets, ",") {
 		w = strings.TrimSpace(w)
-		if w == "" {
+		if w == "" || seen[w] {
 			continue
 		}
 		if !address(w).IsValid() {
 			panic("invalid address: " + w)
 		}
+		seen[w] = true
 		clean = append(clean, w)
 	}
 	if len(clean) > maxTeam {
@@ -196,6 +207,9 @@ func Attest(
 		(organicUsers == NA) != (organicMAU == NA) {
 		panic("inconsistent organic counts")
 	}
+	if (organicShare == NA) != (organicUsers == NA) {
+		panic("inconsistent organic counts")
+	}
 	for _, v := range []int64{organicShare, retentionW1} {
 		if v < NA || v > 1000 {
 			panic("ratios are permille, 0 to 1000, or NA")
@@ -203,6 +217,9 @@ func Attest(
 	}
 	if top1Share < 0 || top1Share > 1000 {
 		panic("ratios are permille, 0 to 1000, or NA")
+	}
+	if calls == 0 && (users != 0 || top1Share != 0) {
+		panic("inconsistent counts")
 	}
 	if len(topFuncs) > 300 || len(method) > 300 {
 		panic("topFuncs and method are limited to 300 bytes")
@@ -256,6 +273,11 @@ func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 	i := snapshotIndex(p, toHeight)
 	if len(p.Snapshots[i].Disputes) >= maxDisputes {
 		panic("too many disputes on this snapshot")
+	}
+	for _, d := range p.Snapshots[i].Disputes {
+		if d.By == caller {
+			panic("one dispute per address per snapshot")
+		}
 	}
 	p.Snapshots[i].Disputes = append(p.Snapshots[i].Disputes, Objection{
 		By: caller, Height: runtime.ChainHeight(), Reason: reason,
@@ -364,6 +386,14 @@ func SnapshotLine(network, path string, toHeight int64) string {
 	return strings.Join(parts, " ")
 }
 
+// SnapshotMethod returns the method string of the snapshot that ends at
+// toHeight: collector version, window, funding mode and a hash of the team it
+// used. verify reads it to recompute with the same options.
+func SnapshotMethod(network, path string, toHeight int64) string {
+	p := mustProject(network + ":" + path)
+	return p.Snapshots[snapshotIndex(p, toHeight)].Method
+}
+
 // Badge returns a one-line Markdown badge with the latest numbers of a realm
 // on this network, ready to embed in another realm's Render.
 func Badge(path string) string {
@@ -420,6 +450,27 @@ func mustProject(k string) *Project {
 
 // ownsNamespace reports whether addr owns the address namespace of path,
 // as in gno.land/r/<addr>/....
+func registeredBy(addr address) int {
+	n := 0
+	projects.Iterate("", "", func(_ string, v any) bool {
+		if v.(*Project).Registrant == addr {
+			n++
+		}
+		return false
+	})
+	return n
+}
+
+// namespaceAddress returns the address that owns an address namespace
+// (gno.land/r/g1.../app), or "" for named namespaces like gno.land/r/gnoswap.
+func namespaceAddress(path string) address {
+	parts := strings.Split(path, "/")
+	if len(parts) >= 4 && address(parts[2]).IsValid() {
+		return address(parts[2])
+	}
+	return ""
+}
+
 func ownsNamespace(addr address, path string) bool {
 	parts := strings.Split(path, "/")
 	return len(parts) >= 4 && parts[2] == addr.String()
@@ -474,7 +525,9 @@ func validDate(d string) bool {
 			return false
 		}
 	}
-	return true
+	m, _ := strconv.Atoi(d[5:7])
+	day, _ := strconv.Atoi(d[8:10])
+	return m >= 1 && m <= 12 && day >= 1 && day <= 31
 }
 
 func validHash(h string) bool {

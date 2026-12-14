@@ -1,8 +1,8 @@
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in four weeks while monthly active wallets fell 21%." width="100%"></a>
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in four weeks while monthly active wallets fell 21%." width="100%"></a>
 
 <p>
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/demo"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
 <a href="docs/verify.md"><img src="docs/assets/btn-verify.svg" alt="Verify a number" height="44"></a>&nbsp;
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
@@ -15,7 +15,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **25** (realm 11, showcase 3, collector 11) |
+| Tests | **30** (realm 16, example realm 3, collector 11) |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
@@ -39,7 +39,7 @@ Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad l
 | Part | What it is | Where |
 |---|---|---|
 | **Realm** | Registry, weekly snapshots, team declarations, disputes, read API for other realms, gnoweb pages | [`realm/`](realm/) |
-| **Showcase** | A second realm that imports Footfall and renders live badges and trend lines: proof that the API composes | [`showcase/`](showcase/) |
+| **Example realm** | A second realm that imports Footfall and renders live badges and trend lines: proof that the API composes | [`showcase/`](showcase/) |
 | **Collector** | `report`, `attest` and `verify` in one Python file, standard library only | [`collector/footfall.py`](collector/footfall.py) |
 
 ## Why you can trust a number you did not compute
@@ -50,13 +50,13 @@ A realm cannot read the transaction history of other realms, so the counting has
 
 1. **Every snapshot commits to its input.** `dataHash` is the SHA-256 of the exact list of calls (height, tx, message, caller, function), the team and the funded wallets. Same chain data, same hash.
 2. **Anyone can recompute it.** `footfall.py verify` reads the snapshot from the realm, rebuilds it from the public indexer and compares every field and the hash. [See it step by step.](docs/verify.md)
-3. **Objections live on-chain.** `Dispute` puts the objection on the realm's page, next to the snapshot. A revoked snapshot stays visible, struck out, and no longer counts on the leaderboard.
-4. **The team list is declared, in public.** The owner of an address namespace declares it with `SetTeam`, signed from that address; for named namespaces an attestor records it on the team's behalf, on-chain and visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%.
+3. **Objections live on-chain.** `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts.
+4. **The team list is declared, in public.** The owner of an address namespace declares it with `SetTeam`, signed from that address; for named namespaces an attestor records it on the team's behalf, on-chain and visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%, and the realm is listed apart: not declaring a team never ranks a realm above one that did.
 
 ## Show your traction in your own realm
 
 ```go
-import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"
+import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
 
 func Render(_ string) string {
     return "# My app\n\n" + footfall.Badge("gno.land/r/you/app")
@@ -67,7 +67,7 @@ renders a live line such as:
 
 > Footfall: **53** monthly active, **297** calls, **16.1%** come back, as of 2026-12-14, blocks 1,017,567 to 1,861,186
 
-The [showcase realm](showcase/showcase.gno) does exactly this for three realms, plus a trend line from `MAUs()`. Every read function is listed in [the API reference](docs/api.md).
+The [example realm](showcase/showcase.gno), live at `footfall/example`, does exactly this for three realms, plus a trend line from `MAUs()`. Every read function is listed in [the API reference](docs/api.md).
 
 ## Try it in one minute
 
@@ -113,7 +113,7 @@ A Gno realm can only see calls made to itself, from the moment it starts countin
 <details>
 <summary><b>What stops the attestor from publishing made-up numbers?</b></summary>
 
-Three things. The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` lets anyone recompute it with one command and no account. `Dispute` records an objection on-chain, on the realm's own page, where judges and users will see it. Adding attestors is one admin call (`SetAttestor`), so a second, independent attestor can publish its own series next to the first.
+Three things. The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` lets anyone recompute it with one command and no account. `Dispute` records an objection on-chain, on the realm's own page, where judges and users will see it. What the realm does not do yet is check the numbers itself, and today there is one attestor. The admin can add more with `SetAttestor`, but each realm keeps a single series, so a second attestor would extend it, not run a parallel one. Per-attestor series are the next step for the registry.
 </details>
 
 <details>
@@ -143,7 +143,7 @@ Reading is free: badges, pages and `verify` need no account. Registering a realm
 <details>
 <summary><b>What happens after the hackathon?</b></summary>
 
-The realm stays on Onyx with its history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled run so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and a second, independent attestor.
+The realm stays on Onyx with its history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled run so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and one series per attestor, so independent attestors can publish side by side.
 </details>
 
 ## Known limits
@@ -172,7 +172,7 @@ scripts/test.sh     runs every test and the Gno linter
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (11 tests), showcase (3), collector (11), plus gno lint
+scripts/test.sh   # realm (16 tests), example realm (3), collector (11), plus gno lint
 ```
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
