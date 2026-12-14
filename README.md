@@ -15,7 +15,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **42** (realm 22, example realm 3, collector 17) |
+| Tests | **42** (realm 22, example realm 3, collector 17), run by CI on every push [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
