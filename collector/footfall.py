@@ -379,7 +379,7 @@ def attest_cmd(realm, net, footfall_pkg, m, rng, key, team):
         f"-pkgpath {footfall_pkg}",
         "-func Attest",
     ] + [f"-args {json.dumps(a)}" for a in args] + [
-        "-gas-fee 1000000ugnot -gas-wanted 30000000",
+        "-gas-fee 100000ugnot -gas-wanted 30000000",
         "-broadcast",
         f"-chainid {n['chain_id']}",
         f"-remote {n['rpc']}",

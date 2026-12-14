@@ -69,12 +69,12 @@ Useful flags:
 
 ### Realm
 
-Deployed on Onyx testnet at **`gno.land/r/<deployer>/footfall`** (link in the submission).
+Deployed on Onyx testnet: [`gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall).
 
 ```bash
 # register a realm
-gnokey maketx call -pkgpath gno.land/r/<deployer>/footfall -func Register \
-  -args "gno.land/r/you/app" -gas-fee 1000000ugnot -gas-wanted 5000000 \
+gnokey maketx call -pkgpath gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall -func Register \
+  -args "gno.land/r/you/app" -gas-fee 100000ugnot -gas-wanted 5000000 \
   -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 yourkey
 ```
 
@@ -83,7 +83,7 @@ Then open the realm in gnoweb: the home page lists every registered realm by mon
 ### Show your traction in your own realm
 
 ```go
-import "gno.land/r/<deployer>/footfall"
+import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall"
 
 func Render(_ string) string {
     return "# My app\n\n" + footfall.Badge("gno.land/r/you/app")
