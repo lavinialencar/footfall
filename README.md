@@ -30,7 +30,7 @@ Everyone who decides about a Gno.land project (grant committees, hackathon judge
 
 <img src="docs/assets/pulse.svg" alt="Seven busy mainnet realms over four weeks: monthly active wallets fell on all of them, from 21% to 51%, while calls rose on some and fell on others." width="100%">
 
-A single snapshot is a number. A weekly series is a story: **the GnoSwap launchpad lost half of its monthly active wallets in four weeks**, and `gov/staker` gained 58% more calls while losing 21% of the people making them. That is the difference between a realm that is growing and a realm that is being used harder by fewer people.
+Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad lost half of its monthly active wallets in four weeks**, and `gov/staker` gained 58% more calls while losing 21% of the people making them.
 
 ## How it works
 
@@ -119,7 +119,7 @@ Three things. The hash ties each snapshot to one exact input, so a made-up numbe
 <details>
 <summary><b>Can bots or a team with many wallets still game it?</b></summary>
 
-Partly, and Footfall says so instead of hiding it. Team wallets and wallets they funded are excluded from organic numbers. The busiest wallet's share of calls is shown and flagged when it reaches half. Calls per wallet are visible, which is how `gnoswap/order/dca` (733 calls per wallet) stands out. What it cannot see: wallets funded through a realm or a second hop, and one person with several unrelated wallets. Those limits are listed below.
+Partly. Team wallets and wallets they funded are excluded from organic numbers. The busiest wallet's share of calls is shown and flagged when it reaches half. Calls per wallet are visible, which is how `gnoswap/order/dca` (733 calls per wallet) stands out. What it cannot see: wallets funded through a realm or a second hop, and one person with several unrelated wallets. Those limits are listed below.
 </details>
 
 <details>
