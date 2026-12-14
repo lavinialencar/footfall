@@ -1,0 +1,22 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out gno at the release Onyx runs
+        run: git clone --depth 1 --branch v1.9.0-rc.2 https://github.com/gnolang/gno.git "$RUNNER_TEMP/gno"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ runner.temp }}/gno/go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install gno
+        run: cd "$RUNNER_TEMP/gno" && make install.gno && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Realm, example realm and collector tests, plus gno lint
+        run: scripts/test.sh

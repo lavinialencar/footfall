@@ -65,7 +65,7 @@ func TestAttestPermissions(cur realm, t *testing.T) {
 	register(cur, app)
 
 	testing.SetRealm(testing.NewUserRealm(bob))
-	uassert.AbortsContains(t, cur, "not an attestor", func() { attest(cur, app, 1, 10, 40, 20) })
+	uassert.AbortsContains(t, cur, "only an attestor or the namespace owner", func() { attest(cur, app, 1, 10, 40, 20) })
 
 	testing.SetRealm(testing.NewUserRealm(Admin))
 	attest(cur, app, 1, 10, 40, 20)
@@ -358,4 +358,40 @@ func TestRevokedSnapshotCanBeReplaced(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(20), s.ToHeight)
 	uassert.Equal(t, int64(7), s.MAU)
 	uassert.AbortsContains(t, cur, "must end after", func() { attest(cur, app, 11, 20, 9, 7) })
+}
+
+func TestSelfReported(cur realm, t *testing.T) {
+	own := "gno.land/r/" + alice.String() + "/selfie"
+	testing.SetRealm(testing.NewUserRealm(alice))
+	register(cur, own)
+	SetTeam(cross(cur), net, own, bob.String())
+	attest(cur, own, 1, 10, 5, 4)
+	s, _ := Latest(net, own)
+	uassert.True(t, s.SelfReported)
+	uassert.Equal(t, bob.String(), SnapshotTeam(net, own, 10))
+	uassert.True(t, strings.HasSuffix(BadgeOn(net, own), ", self-reported"))
+	uassert.True(t, strings.Contains(Render(net+":"+own), "(self-reported)"))
+
+	// the team stored in the snapshot does not move when the team changes later
+	SetTeam(cross(cur), net, own, bot.String())
+	uassert.Equal(t, bob.String(), SnapshotTeam(net, own, 10))
+
+	// the attestor can now confirm a self-reported snapshot
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	Confirm(cross(cur), net, own, 10, hash)
+
+	// someone else's namespace: no
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsContains(t, cur, "only an attestor or the namespace owner", func() { attest(cur, own, 11, 20, 5, 4) })
+}
+
+func TestUnregister(cur realm, t *testing.T) {
+	app := path("gone")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsContains(t, cur, "caller is not owner", func() { Unregister(cross(cur), net, app) })
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	Unregister(cross(cur), net, app)
+	uassert.False(t, IsRegistered(net, app))
 }

@@ -49,6 +49,7 @@ const (
 	EventDisputed    = "FootfallDisputed"
 	EventRevoked     = "FootfallRevoked"
 	EventConfirmed   = "FootfallConfirmed"
+	EventUnregistered = "FootfallUnregistered"
 )
 
 // Objection is a public dispute filed against a snapshot.
@@ -76,7 +77,9 @@ type Snapshot struct {
 	TopFuncs     string // "Func:calls:callers,..." sorted by calls
 	Method       string // collector version and options: what it takes to recompute
 	DataHash     string // hex SHA-256 of the collector's canonical input
+	Team         string // the team declared when it was attested, so verify can recompute it later
 	Attestor     address
+	SelfReported bool // attested by the realm's own namespace owner, not by an attestor
 	Revoked      bool
 	Disputes     []Objection
 	Confirmed    []address // wallets that recomputed it and got the same hash
@@ -182,8 +185,11 @@ func Attest(
 	topFuncs, method, dataHash string,
 ) {
 	caller := cur.Previous().Address()
-	if !IsAttestor(caller) {
-		panic("not an attestor: " + caller.String())
+	// the owner of an address namespace can publish its own numbers; the page
+	// marks them self-reported, and verify, Confirm and Dispute work the same
+	self := !IsAttestor(caller)
+	if self && !(network == HomeNetwork && ownsNamespace(caller, path)) {
+		panic("only an attestor or the namespace owner can attest " + path)
 	}
 	p := mustProject(network + ":" + path)
 	if fromHeight <= 0 || toHeight < fromHeight {
@@ -251,7 +257,9 @@ func Attest(
 		TopFuncs:     topFuncs,
 		Method:       method,
 		DataHash:     dataHash,
+		Team:         p.Team,
 		Attestor:     caller,
+		SelfReported: self,
 	})
 	if len(p.Snapshots) > MaxSnapshots {
 		p.Snapshots = p.Snapshots[len(p.Snapshots)-MaxSnapshots:]
@@ -316,6 +324,24 @@ func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
 	}
 	p.Snapshots[i].Confirmed = append(p.Snapshots[i].Confirmed, caller)
 	chain.Emit(EventConfirmed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
+}
+
+// SnapshotTeam returns the team a snapshot was computed with, as declared
+// when it was attested. The namespace owner of an address namespace is always
+// team too, and is not repeated here.
+func SnapshotTeam(network, path string, toHeight int64) string {
+	p := mustProject(network + ":" + path)
+	return p.Snapshots[snapshotIndex(p, toHeight)].Team
+}
+
+// Unregister removes a realm and its history. Admin only, for spam and
+// mistakes; the events of its snapshots stay on-chain.
+func Unregister(cur realm, network, path string) {
+	admin.AssertOwnedBy(cur.Previous().Address())
+	k := network + ":" + path
+	mustProject(k)
+	projects.Remove(k)
+	chain.Emit(EventUnregistered, "key", k)
 }
 
 // Revoke marks a snapshot as withdrawn. It stays visible, struck out. Admin only.
@@ -447,7 +473,11 @@ func BadgeOn(network, path string) string {
 	if s.RetentionW1 != NA {
 		out += ", **" + fmtPermille(s.RetentionW1) + "** come back"
 	}
-	return out + ", as of " + s.Date + ", blocks " + fmtInt(s.FromHeight) + " to " + fmtInt(s.ToHeight)
+	out += ", as of " + s.Date + ", blocks " + fmtInt(s.FromHeight) + " to " + fmtInt(s.ToHeight)
+	if s.SelfReported {
+		out += ", self-reported"
+	}
+	return out
 }
 
 // Count returns how many realms are registered.

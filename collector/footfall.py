@@ -589,11 +589,18 @@ def cmd_verify(a, log):
         print(f"  method: {method}")
     no_funded = a.no_funded or "funded=off" in method
 
-    r = collect(a.realm, a.network, onchain["from"], onchain["to"], a.days, [], no_funded,
-                (), a.footfall, True, log, strict=True)
+    # v4 stores the team each snapshot was computed with; older realms only know today's team
+    try:
+        stored = qeval_string(rpc, f"{a.footfall}.SnapshotTeam({gno_str(a.network)}, {gno_str(a.realm)}, {a.to_height})")
+        team_then = [w for w in stored.split(",") if w]
+        print(f"  team stored with the snapshot: {len(team_then)} declared wallet(s)")
+    except SystemExit:
+        team_then = None
+    r = collect(a.realm, a.network, onchain["from"], onchain["to"], a.days, team_then or [], no_funded,
+                (), a.footfall, team_then is None, log, strict=True)
     then = re.search(r"team=(\S+)", method)
     now = re.search(r"team=(\S+)", r["method"])
-    if then and now and then.group(1) != now.group(1):
+    if team_then is None and then and now and then.group(1) != now.group(1):
         print(f"  note: the team changed since this snapshot (then {then.group(1)}, now {now.group(1)}), "
               "so organic numbers and the hash are expected to differ")
     m = r["metrics"]
