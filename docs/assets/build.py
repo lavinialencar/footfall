@@ -55,6 +55,46 @@ def lines(x, y, text_lines, size=17, color=MUTED, gap=1.45):
     return "".join(t(x, y + i * size * gap, esc(l), size, color) for i, l in enumerate(text_lines))
 
 
+WIDTHS = {int(k): v for k, v in json.load(open(os.path.join(HERE, "fonts", "widths.json"))).items()}
+MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+
+
+def measure(s, size, weight=400):
+    table = WIDTHS[weight]
+    return sum(table.get(c, 0.55) for c in s) * size
+
+
+def wrap(text, size, maxw, weight=400):
+    """Greedy word wrap with Rubik's real advance widths."""
+    out, cur = [], ""
+    for word in text.split():
+        trial = (cur + " " + word).strip()
+        if cur and measure(trial, size, weight) > maxw:
+            out.append(cur)
+            cur = word
+        else:
+            cur = trial
+    if cur:
+        out.append(cur)
+    return out
+
+
+def para(x, y, text, size=21, maxw=1136, color=MUTED, gap=1.45, anchor="start", weight=400):
+    """Wrapped paragraph; returns (svg, height used)."""
+    ls = wrap(text, size, maxw, weight)
+    # no orphan: narrow the box until the last line carries at least two words, same line count
+    w = maxw
+    while len(ls) > 1 and len(ls[-1].split()) < 2 and w > maxw * 0.7:
+        w -= 4
+        trial = wrap(text, size, w, weight)
+        if len(trial) == len(ls) and len(trial[-1].split()) >= 2:
+            ls = trial
+    if len(ls) > 1 and len(ls[-1].split()) < 2:
+        ls = wrap(text, size, maxw * 0.82, weight)
+    s = "".join(t(x, y + i * size * gap, esc(l), size, color, weight, anchor) for i, l in enumerate(ls))
+    return s, len(ls) * size * gap
+
+
 def load(net, realm):
     p = os.path.join(DATA, net + "__" + realm.replace("/", "_") + ".json")
     return json.load(open(p))["snapshots"]
@@ -145,94 +185,118 @@ def compare():
         ("onyx", "gno.land/r/g15m4r7j2udel0ayxnvg77e5gesqjvqs4rna8plc/vinalize", "vinalize"),
         ("onyx", "gno.land/r/g1pz0jmxzathsvfgkykscuugcz3vjq7xg5s9p7rw/foulbrew", "foulbrew"),
     ]
-    W, H = 1280, 250 + 96 * len(rows)
-    b = t(72, 92, "Same chain data, two readings", 40, TEXT, 600)
-    b += lines(72, 134, ["An explorer ranks a realm by its transactions. Footfall asks how many distinct wallets",
-                         "are behind them, and how many of those are not the team or wallets it paid."], 19)
-    cols = [(560, "Calls", CALLS), (760, "Wallets", PEOPLE), (960, "Organic", PEOPLE), (1208, "Calls per wallet", MUTED)]
-    y0 = 226
+    W = 1280
+    b = t(72, 96, "Same chain data, two readings", 44, TEXT, 600)
+    p, h = para(72, 146, "An explorer ranks a realm by its transactions. Footfall asks how many distinct wallets "
+                "are behind them, and how many of those are not the team or wallets it paid.", 22)
+    b += p
+    y0 = 146 + h + 40
+    cols = [(600, "Calls", CALLS), (790, "Wallets", PEOPLE), (980, "Organic", PEOPLE), (1208, "Per wallet", MUTED)]
     for x, label, color in cols:
-        b += t(x, y0, label, 16, MUTED, anchor="end" if x == 1208 else "start")
+        b += t(x, y0, label, 20, color, 600, "end")
+    RH = 104
     for i, (net, realm, name) in enumerate(rows):
         s = load(net, realm)[-1]
-        y = y0 + 30 + i * 96
+        y = y0 + 24 + i * RH
         b += f'<line x1="72" y1="{y}" x2="1208" y2="{y}" stroke="{LINE}"/>'
-        b += t(72, y + 50, esc(name), 24, TEXT, 600)
-        b += t(72, y + 76, "Gno.land mainnet" if net == "mainnet" else "Onyx testnet", 15, MUTED)
-        b += t(560, y + 60, num(s["calls"]), 40, CALLS)
-        b += t(760, y + 60, num(s["users"]), 40, PEOPLE)
-        org = s["organic_users"] if "organic_users" in s else None
-        org = int(s["args"][9]) if org is None else org
-        b += t(960, y + 60, "n/a" if org < 0 else num(org), 40, PEOPLE if org >= 0 else MUTED)
-        b += t(1208, y + 60, num(round(s["calls"] / max(1, s["users"]))), 40, MUTED, anchor="end")
-    yb = y0 + 30 + len(rows) * 96
+        b += t(72, y + 52, esc(name), 27, TEXT, 600)
+        b += t(72, y + 82, "Gno.land mainnet" if net == "mainnet" else "Onyx testnet", 19, MUTED)
+        org = int(s["args"][9])
+        b += t(600, y + 66, num(s["calls"]), 44, CALLS, anchor="end")
+        b += t(790, y + 66, num(s["users"]), 44, PEOPLE, anchor="end")
+        b += t(980, y + 66, "n/a" if org < 0 else num(org), 44, PEOPLE if org >= 0 else MUTED, anchor="end")
+        b += t(1208, y + 66, num(round(s["calls"] / max(1, s["users"]))), 44, MUTED, anchor="end")
+    yb = y0 + 24 + len(rows) * RH
     b += f'<line x1="72" y1="{yb}" x2="1208" y2="{yb}" stroke="{LINE}"/>'
-    save("compare.svg", svg(W, H + 56, b, "Calls versus distinct and organic wallets for four realms, "
+    b += t(72, yb + 44, "Latest 35-day snapshot of each realm, ending Dec 14, 2026.", 19, MUTED)
+    save("compare.svg", svg(W, yb + 84, b, "Calls versus distinct and organic wallets for four realms, "
                             "latest 35-day snapshot ending 2026-12-14"))
 
 
-def steps_diagram(name, title, sub, steps, branch=None, H=470):
-    """Numbered stops on one straight line, a label and a short text under each."""
+def steps_diagram(name, title, sub, steps):
+    """Four centered columns: step number, name, what happens, and one real example."""
     W = 1280
-    b = t(72, 92, title, 40, TEXT, 600) + lines(72, 132, sub, 19)
-    y = 228
+    b = t(72, 96, title, 44, TEXT, 600)
+    p, h = para(72, 146, sub, 22)
+    b += p
     n = len(steps)
-    col = (W - 144) / n
-    xs = [96 + col * i for i in range(n)]
-    b += f'<line x1="{xs[0]}" y1="{y}" x2="{xs[-1]}" y2="{y}" stroke="{PEOPLE}" stroke-width="3"/>'
-    for i, (x, (head, body, color)) in enumerate(zip(xs, steps)):
-        b += f'<circle cx="{x}" cy="{y}" r="24" fill="{color}"/>'
-        b += t(x, y + 8, str(i + 1), 22, BG, 600, "middle")
-        tx = x - 24
-        b += t(tx, y + 70, esc(head), 22, TEXT, 600)
-        b += lines(tx, y + 102, body, 16)
-    if branch:
-        b += branch(xs, y)
-    save(name, svg(W, H, b, title + ". " + " ".join(h + ": " + " ".join(bd) for h, bd, _ in steps)))
+    col = 1136 / n
+    top = 146 + h + 44
+    # hairline with the step numbers sitting on it
+    b += f'<line x1="72" y1="{top}" x2="1208" y2="{top}" stroke="{LINE}" stroke-width="1.5"/>'
+    tallest = 0
+    body_h = max(len(wrap(bd, 20, col - 44)) for _, bd, _ in steps) * 20 * 1.45
+    for i, (head, body, example) in enumerate(steps):
+        cx = 72 + col * i + col / 2
+        b += f'<rect x="{cx - 30}" y="{top - 17}" width="60" height="34" rx="17" fill="{BG}" stroke="{PEOPLE}" stroke-width="1.5"/>'
+        b += t(cx, top + 7, f"{i + 1:02d}", 18, PEOPLE, 600, "middle")
+        b += t(cx, top + 70, esc(head), 30, TEXT, 600, "middle")
+        p, h = para(cx, top + 108, body, 20, col - 44, MUTED, anchor="middle")
+        b += p
+        ey = top + 108 + body_h + 10
+        if example:
+            ew = min(col - 36, len(example) * 10.4 + 32)
+            b += f'<rect x="{cx - ew / 2:.1f}" y="{ey}" width="{ew:.1f}" height="38" rx="8" fill="#1E1C19" stroke="{LINE}"/>'
+            deco = ' text-decoration="line-through"' if example.startswith("~") else ""
+            b += (f'<text x="{cx}" y="{ey + 25}" font-size="17" fill="{TEXT}" text-anchor="middle" '
+                  f'font-family="{MONO}"{deco}>{esc(example.strip("~"))}</text>')
+            ey += 38
+        tallest = max(tallest, ey)
+        if i:
+            x = 72 + col * i
+            b += f'<line x1="{x}" y1="{top + 40}" x2="{x}" y2="{top + 230}" stroke="{LINE}" stroke-dasharray="2 6"/>'
+    save(name, svg(W, tallest + 56, b, title + ". " + " ".join(f"{hd}: {bd}" for hd, bd, _ in steps)))
 
 
 def pipeline():
     steps_diagram(
         "pipeline.svg", "How a number gets on-chain",
-        ["Counting happens off-chain, because a realm cannot read other realms' history.",
-         "The result, and a fingerprint of everything it was computed from, lives on-chain."],
-        [("Read", ["Every successful call to", "the realm, from the public", "tx-indexer. Any realm,", "any age, no code change."], PEOPLE),
-         ("Count", ["Wallets, weekly and monthly", "active, cohort retention,", "functions, organic share,", "and a SHA-256 of the input."], PEOPLE),
-         ("Publish", ["The snapshot and its hash", "go to the Footfall realm", "on Onyx, next to the block", "range it covers."], PEOPLE),
-         ("Use", ["Any realm shows it with", "footfall.Badge(path).", "Anyone re-checks it with", "footfall.py verify."], PEOPLE)],
-        H=450)
+        "A realm cannot read other realms' history, so the counting runs off-chain. The result, with a "
+        "fingerprint of everything it was computed from, is stored on-chain. Example: gnoland/wugnot on Onyx.",
+        [("Read", "Every successful call to the realm, from the public tx-indexer. Any realm, any age, no code change.",
+          "297 calls, 35 days"),
+         ("Count", "Weekly and monthly active wallets, retention, functions, organic share, and a SHA-256 of the input.",
+          "53 wallets, 16.1% back"),
+         ("Publish", "The snapshot and its hash go to the Footfall realm on Onyx, next to the block range it covers.",
+          "blocks 1,017,567 to 1,861,186"),
+         ("Use", "Any realm shows the numbers with one call, and anyone can re-check them from public data.",
+          "footfall.Badge(path)")])
 
 
 def trust():
     steps_diagram(
         "trust.svg", "You do not have to trust the attestor",
-        ["Each snapshot can be recomputed from public data. If it does not match,",
-         "the objection goes on-chain, on the realm's own page."],
-        [("Commit", ["The snapshot stores a", "SHA-256 of its exact input:", "each call, the team,", "the funded wallets."], PEOPLE),
-         ("Recompute", ["footfall.py verify reads it", "from the realm, rebuilds it", "from the indexer, and prints", "MATCH or the fields that differ."], PEOPLE),
-         ("Dispute", ["Anyone calls Dispute with", "the block range and a reason.", "It shows next to the", "snapshot, for everyone."], PEOPLE),
-         ("Revoke", ["The admin revokes a bad", "snapshot. It stays visible,", "struck out, and stops", "counting on the leaderboard."], PEOPLE)],
-        H=450)
+        "Each snapshot can be recomputed from public data. If it does not match, the objection goes on-chain, "
+        "on the realm's own page, where every visitor sees it.",
+        [("Commit", "The snapshot stores the SHA-256 of its exact input: every call, the team and the funded wallets.",
+          "ce083e21bbfc..."),
+         ("Recompute", "footfall.py verify reads the snapshot, rebuilds it from the indexer and compares every field.",
+          "MATCH or DIFF"),
+         ("Dispute", "Anyone files an objection with the block range and a reason. It shows under the snapshot.",
+          "Dispute(..., reason)"),
+         ("Revoke", "The admin withdraws a bad snapshot. It stays on the page, struck out, and stops counting.",
+          "~blocks to 1,861,186")])
 
 
 def button(name, label, primary, icon):
-    pad = 22
-    w = pad * 2 + 28 + int(len(label) * 10.2)
-    h = 48
+    h, pad, isz, gap = 44, 18, 18, 10
+    w = round(pad * 2 + isz + gap + measure(label, 16, 600))
     fill = PEOPLE if primary else BG
-    stroke = PEOPLE if primary else TEXT
+    stroke = PEOPLE if primary else "#57514A"
     color = BG if primary else TEXT
+    ic = BG if primary else PEOPLE
+    sw = f'fill="none" stroke="{ic}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
     icons = {
-        "arrow": f'<path d="M0 8h14M9 3l5 5-5 5" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-        "check": f'<path d="M1 8l4 4 9-10" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-        "book": f'<path d="M1 2h5a2 2 0 0 1 2 2v10a2 2 0 0 0-2-2H1zM15 2h-5a2 2 0 0 0-2 2v10a2 2 0 0 1 2-2h5z" fill="none" stroke="{color}" stroke-width="1.6" stroke-linejoin="round"/>',
-        "grid": f'<path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z" fill="none" stroke="{color}" stroke-width="1.6"/>',
+        "out": f'<path d="M5 13L13 5M7 5h6v6" {sw}/>',
+        "spark": f'<path d="M1.5 13.5l4-5 3.5 2.5 6.5-8" {sw}/><circle cx="15.5" cy="3" r="1.6" fill="{ic}"/>',
+        "shield": f'<path d="M9 1.5l6 2.5v5c0 3.6-2.6 6.3-6 7.5-3.4-1.2-6-3.9-6-7.5V4z" {sw}/><path d="M6.2 9l2 2 3.8-4" {sw}/>',
+        "book": f'<path d="M9 4.5C7.5 3 5 2.5 2 2.5v11c3 0 5.5.5 7 2 1.5-1.5 4-2 7-2v-11c-3 0-5.5.5-7 2zM9 4.5v11" {sw}/>',
     }
     body = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
             f'aria-label="{esc(label)}"><defs>{STYLE}</defs>'
-            f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>'
-            f'<g transform="translate({pad},{h / 2 - 8})">{icons[icon]}</g>'
-            f'{t(pad + 28, h / 2 + 6, esc(label), 17, color, 600)}</svg>')
+            f'<rect x=".75" y=".75" width="{w - 1.5}" height="{h - 1.5}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>'
+            f'<g transform="translate({pad},{(h - isz) / 2})">{icons[icon]}</g>'
+            f'{t(pad + isz + gap, h / 2 + 5.5, esc(label), 16, color, 600)}</svg>')
     save(name, body)
 
 
@@ -241,42 +305,45 @@ def pulse():
             ("gnoswap/gns", "gno.land/r/gnoswap/gns"), ("gnoswap/gov/staker", "gno.land/r/gnoswap/gov/staker"),
             ("gnoswap/position", "gno.land/r/gnoswap/position"), ("gnoswap/staker", "gno.land/r/gnoswap/staker"),
             ("gnoswap/launchpad", "gno.land/r/gnoswap/launchpad")]
-    W, H = 1280, 330 + 74 * len(rows)
-    b = t(72, 92, "Mainnet, four weeks: fewer people on every busy realm", 40, TEXT, 600)
-    b += lines(72, 134, ["Monthly active wallets fell on all seven. Calls went their own way: up 58% on gov/staker,",
-                         "down 40% on staker. Ranking realms by calls alone would have hidden the trend."], 19)
-    y0 = 228
-    heads = [(72, "Realm", "start"), (420, "Monthly active wallets", "start"), (760, "Calls", "start"),
-             (1100, "Wallets", "end"), (1208, "Calls", "end")]
-    for x, label, a in heads:
-        b += t(x, y0, label, 16, MUTED, anchor=a)
+    W = 1280
+    b = t(72, 96, "Mainnet, four weeks: fewer people on every busy realm", 44, TEXT, 600)
+    p, h = para(72, 146, "Monthly active wallets fell on all seven. Calls went their own way: up 58% on gov/staker, "
+                "down 40% on staker. Ranking realms by calls alone would have hidden the trend.", 22)
+    b += p
+    y0 = 146 + h + 40
+    SX, SW, CX = 390, 270, 720
+    heads = [(72, "Realm", "start", MUTED), (SX, "Monthly active wallets", "start", PEOPLE),
+             (CX, "Calls", "start", CALLS), (1100, "Wallets", "end", PEOPLE), (1208, "Calls", "end", CALLS)]
+    for x, label, a, c in heads:
+        b += t(x, y0, label, 20, c, 600, a)
+    RH = 112
     for i, (name, realm) in enumerate(rows):
         snaps = load("mainnet", realm)
-        y = y0 + 22 + i * 74
+        y = y0 + 24 + i * RH
         b += f'<line x1="72" y1="{y}" x2="1208" y2="{y}" stroke="{LINE}"/>'
-        b += t(72, y + 46, esc(name), 22, TEXT, 600)
-        for key, x0, color in (("mau", 420, PEOPLE), ("calls", 760, CALLS)):
+        b += t(72, y + 64, esc(name), 24, TEXT, 600)
+        for key, x0, color in (("mau", SX, PEOPLE), ("calls", CX, CALLS)):
             v = [s[key] for s in snaps]
             lo, hi = min(v), max(v)
             pts = []
             for j, val in enumerate(v):
-                px = x0 + 240 * j / (len(v) - 1)
-                py = y + 56 - 36 * ((val - lo) / (hi - lo) if hi > lo else .5)
+                px = x0 + SW * j / (len(v) - 1)
+                py = y + RH - 22 - (RH - 44) * ((val - lo) / (hi - lo) if hi > lo else .5)
                 pts.append((px, py))
-            b += ('<polyline fill="none" stroke="%s" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" '
+            b += ('<polyline fill="none" stroke="%s" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" '
                   'points="%s"/>') % (color, " ".join(f"{a:.1f},{c:.1f}" for a, c in pts))
-            b += f'<circle cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="4.5" fill="{color}"/>'
+            b += f'<circle cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="5.5" fill="{color}"/>'
         dm = round((snaps[-1]["mau"] / snaps[0]["mau"] - 1) * 100)
         dc = round((snaps[-1]["calls"] / snaps[0]["calls"] - 1) * 100)
         sign = lambda d: ("+" if d > 0 else "\u2212" if d < 0 else "") + f"{abs(d)}%"
-        b += t(1100, y + 48, sign(dm), 30, PEOPLE, anchor="end")
-        b += t(1208, y + 48, sign(dc), 30, CALLS, anchor="end")
-    yb = y0 + 22 + len(rows) * 74
+        b += t(1100, y + 68, sign(dm), 34, PEOPLE, anchor="end")
+        b += t(1208, y + 68, sign(dc), 34, CALLS, anchor="end")
+    yb = y0 + 24 + len(rows) * RH
     b += f'<line x1="72" y1="{yb}" x2="1208" y2="{yb}" stroke="{LINE}"/>'
     first = load("mainnet", rows[0][1])
-    b += t(72, yb + 40, f"35-day windows ending {nice_date(first[0]['args'][4])} and {nice_date(first[-1]['args'][4])}, "
-           "Gno.land mainnet. Direct calls (MsgCall) only.", 15, MUTED)
-    save("pulse.svg", svg(W, H, b, "Monthly active wallets versus calls on seven busy mainnet realms over four weeks"))
+    b += t(72, yb + 44, f"35-day windows ending {nice_date(first[0]['args'][4])} and {nice_date(first[-1]['args'][4])}, "
+           "Gno.land mainnet. Direct calls (MsgCall) only.", 19, MUTED)
+    save("pulse.svg", svg(W, yb + 84, b, "Monthly active wallets versus calls on seven busy mainnet realms over four weeks"))
 
 
 if __name__ == "__main__":
@@ -285,7 +352,7 @@ if __name__ == "__main__":
     pulse()
     pipeline()
     trust()
-    button("btn-registry.svg", "Open the live registry", True, "arrow")
-    button("btn-showcase.svg", "See the badge in a realm", False, "grid")
-    button("btn-verify.svg", "Verify a number", False, "check")
-    button("btn-docs.svg", "Read the method", False, "book")
+    button("btn-registry.svg", "Live registry", True, "out")
+    button("btn-showcase.svg", "Badge in a realm", False, "spark")
+    button("btn-verify.svg", "Verify a number", False, "shield")
+    button("btn-docs.svg", "Method", False, "book")

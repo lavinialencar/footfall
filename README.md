@@ -1,10 +1,10 @@
 <a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in four weeks while monthly active wallets fell 21%." width="100%"></a>
 
 <p>
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"><img src="docs/assets/btn-registry.svg" alt="Open the live registry" height="44"></a>&nbsp;
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/showcase"><img src="docs/assets/btn-showcase.svg" alt="See the badge in a realm" height="44"></a>&nbsp;
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/showcase"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
 <a href="docs/verify.md"><img src="docs/assets/btn-verify.svg" alt="Verify a number" height="44"></a>&nbsp;
-<a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Read the method" height="44"></a>
+<a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
 
 **Footfall is product analytics for Gno.land realms.** It reads every call a realm ever received, counts the people behind them, checks whether they come back, and separates real users from the team's own wallets. The result is published on-chain, where any realm can display it and anyone can recompute it.
@@ -175,7 +175,7 @@ scripts/test.sh     runs every test and the Gno linter
 scripts/test.sh   # realm (11 tests), showcase (3), collector (11), plus gno lint
 ```
 
-The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1`, the version Onyx runs. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
+The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
 
 ## License
 
