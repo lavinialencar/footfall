@@ -217,6 +217,8 @@ def qeval(rpc, expr):
 
 def qeval_string(rpc, expr):
     out = qeval(rpc, expr).strip()
+    if out == "( string)":  # gno 1.9 prints an empty string without quotes
+        return ""
     m = re.match(r'^\((".*") string\)$', out, re.S)
     if not m:
         raise SystemExit(f"unexpected qeval result: {out[:200]}")

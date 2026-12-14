@@ -30,7 +30,22 @@ What happens, in order:
 
 ## 3. Read the result
 
-VERIFY_OUTPUT
+```
+On-chain snapshot gno.land/r/gnoland/wugnot (onyx), blocks 1,017,567 to 1,861,186
+  ok  calls          on-chain 297                  recomputed 297
+  ok  users          on-chain 53                   recomputed 53
+  ok  wau            on-chain 25                   recomputed 25
+  ok  mau            on-chain 53                   recomputed 53
+  ok  organic_users  on-chain -1                   recomputed -1
+  ok  organic_mau    on-chain -1                   recomputed -1
+  ok  organic_share  on-chain -1                   recomputed -1
+  ok  retention_w1   on-chain 161                  recomputed 161
+  ok  top1_share     on-chain 81                   recomputed 81
+  ok  data_hash      on-chain ce083e21bbfcdd64f09f26176e321a401c09b0a3075088d47b064ee5f708612c recomputed ce083e21bbfcdd64f09f26176e321a401c09b0a3075088d47b064ee5f708612c
+MATCH
+```
+
+This is the real output for that snapshot, run on 2026-12-14 against Onyx. `-1` means not measured: no team is declared for `wugnot`, so there are no organic numbers to check.
 
 `MATCH` means the published numbers are exactly what the public chain data gives. Any `DIFF` line shows the field, the stored value and the recomputed one.
 
