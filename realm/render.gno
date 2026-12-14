@@ -1,17 +1,12 @@
 package footfall
 
 import (
-	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 )
 
-// base is this realm's gnoweb path, e.g. /r/g1abc/footfall/v2, for links.
-var base string
-
-func init() {
-	base = "/" + strings.TrimPrefix(unsafe.CurrentRealm().PkgPath(), "gno.land/")
-}
+// base is this realm's gnoweb path, for links.
+const base = "/r/" + string(Admin) + "/footfall/v2"
 
 func backLink() string {
 	return "[Back to all realms](" + base + ")\n"
