@@ -20,11 +20,11 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 
 ## The problem
 
-Everyone who decides about a Gno.land project (grant committees, hackathon judges, investors, the builders themselves) looks at the same number: **transactions**. It is the easiest number to read on an explorer and the easiest one to inflate. One wallet calling a function in a loop looks exactly like a thousand people using a product.
+Grant committees, hackathon judges, investors and builders mostly look at **transactions**, because an explorer shows them. A bot or a team wallet calling a function in a loop raises that number as much as a thousand users would.
 
 <img src="docs/assets/compare.svg" alt="Calls versus wallets: bubblerumble6 has 6,099 calls from 28 wallets; gnoswap/order/dca has 2,932 calls from 4 wallets; an Onyx prediction market has 21 wallets and 0 organic, all of them the owner or wallets it funded; an Onyx party game has 20 wallets and 4 organic." width="100%">
 
-**How to read it.** `gnoswap/order/dca` looks like one of the busiest realms on mainnet: 2,932 calls. Four wallets made them. On Onyx, every one of the 21 wallets that used a prediction-market realm is either its owner or a wallet the owner had sent coins to, so its organic count is zero. On a testnet that is normal, since owners fund their testers; on mainnet it is the difference between users and a demo. None of this is visible on an explorer, and all of it is public chain data.
+**How to read it.** `gnoswap/order/dca` looks like one of the busiest realms on mainnet: 2,932 calls. Four wallets made them. On Onyx, every one of the 21 wallets that used a prediction-market realm is either its owner or a wallet the owner had sent coins to, so its organic count is zero. Owners funding their testers is normal on a testnet. An explorer shows none of this, although it all comes from public chain data.
 
 ## What it shows over time
 
@@ -98,6 +98,22 @@ python3 collector/footfall.py report gno.land/r/gnoswap/router --network mainnet
 python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
 ```
 
+`report` on `gno.land/r/gnoland/wugnot` (Onyx, 35 days to block 1,861,186) prints, among other tables:
+
+```
+| Metric               | All callers | Organic |
+|----------------------|-------------|---------|
+| Calls                | 297         | n/a     |
+| Unique callers       | 53          | n/a     |
+| Monthly active (30d) | 53          | n/a     |
+| Weekly active (7d)   | 25          |         |
+
+Top wallet: 8.1% of calls, top 10: 47.5%. Week-1 retention: 16.1%.
+Input hash: ce083e21bbfcdd64f09f26176e321a401c09b0a3075088d47b064ee5f708612c
+```
+
+and `verify` on the same snapshot ends with `MATCH`; the full output is in [docs/verify.md](docs/verify.md).
+
 | Flag | What it does |
 |---|---|
 | `--network onyx` or `mainnet` | which chain to read |
@@ -130,7 +146,7 @@ A Gno realm can only see calls made to itself, from the moment it starts countin
 <details>
 <summary><b>What stops the attestor from publishing made-up numbers?</b></summary>
 
-Three things. The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` lets anyone recompute it with one command and no account. `Dispute` records an objection on-chain, on the realm's own page, where judges and users will see it. What the realm does not do yet is check the numbers itself, and today there is one attestor. The admin can add more with `SetAttestor`, but each realm keeps a single series, so a second attestor would extend it, not run a parallel one. Per-attestor series are the next step for the registry.
+The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` recomputes it with one command and no account. A match can be co-signed on-chain with `Confirm`, a mismatch filed with `Dispute`, and both show on the realm's page. What the realm does not do yet is check the numbers itself, and today there is one attestor. The admin can add more with `SetAttestor`, but each realm keeps a single series, so a second attestor would extend it, not run a parallel one. Per-attestor series are the next step for the registry.
 </details>
 
 <details>
@@ -148,13 +164,13 @@ Organic means "not the team". For a realm under an address namespace (`gno.land/
 <details>
 <summary><b>How is this different from GnoScan or other explorers?</b></summary>
 
-An explorer answers "what happened on the chain". Footfall answers "is anyone using my product": distinct wallets, retention cohorts, funnels, organic share and concentration, as a weekly series, published where other realms can read it. It does not list blocks or transactions; it complements an explorer the way product analytics complements server logs.
+An explorer lists blocks and transactions. Footfall reports distinct wallets, retention cohorts, funnels, organic share and concentration, as a weekly series that other realms can read. You would use both, the way a web app has server logs and product analytics.
 </details>
 
 <details>
 <summary><b>What does it cost to use?</b></summary>
 
-Reading is free: badges, pages and `verify` need no account. Registering a realm and declaring a team are two ordinary transactions. Running the collector costs nothing but time; a 35-day report on a busy mainnet realm takes a few minutes against the public indexer.
+Reading is free: badges, pages and `verify` need no account. Registering a realm and declaring a team are two ordinary transactions. Running the collector is free. A 35-day report on a busy mainnet realm takes a few minutes against the public indexer.
 </details>
 
 <details>
