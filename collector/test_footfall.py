@@ -98,10 +98,6 @@ class Helpers(unittest.TestCase):
         self.assertEqual(Fake().height_at(55, 1, 100), 6)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Network(unittest.TestCase):
     def test_outage_fails_fast(self):
         import urllib.error
@@ -119,6 +115,21 @@ class Network(unittest.TestCase):
                 list(ff.Indexer("http://127.0.0.1:9/graphql/query").calls("gno.land/r/x/y", 1, 100000))
             self.assertIn("unreachable", str(e.exception))
             self.assertEqual(len(calls), 4)  # retried, then stopped: no splitting
+        finally:
+            urllib.request.urlopen, ff.time.sleep = old_open, old_sleep
+
+    def test_dropped_connection_splits_the_window(self):
+        import http.client
+        import urllib.request
+
+        def drop(*a, **k):
+            raise http.client.RemoteDisconnected("Remote end closed connection without response")
+
+        old_open, old_sleep = urllib.request.urlopen, ff.time.sleep
+        urllib.request.urlopen, ff.time.sleep = drop, lambda s: None
+        try:
+            res = ff.Indexer("http://x").query("{}")
+            self.assertEqual(res["errors"][0]["extensions"]["code"], "MAX_ELEMENTS_REACHED")
         finally:
             urllib.request.urlopen, ff.time.sleep = old_open, old_sleep
 

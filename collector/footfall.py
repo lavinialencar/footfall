@@ -32,6 +32,7 @@ import http.client
 import json
 import re
 import shlex
+import socket
 import sys
 import time
 import urllib.error
@@ -84,12 +85,12 @@ class Indexer:
                 return {"errors": [{"extensions": {"code": "MAX_ELEMENTS_REACHED"}}]}
             except (urllib.error.URLError, OSError) as e:
                 reason = getattr(e, "reason", e)
-                timed_out = isinstance(reason, TimeoutError) or "timed out" in str(reason)
-                if attempt == 3 and not timed_out:
-                    # refused, DNS, TLS: the indexer is down, splitting would not help
+                down = isinstance(reason, (ConnectionRefusedError, socket.gaierror))
+                if attempt == 3 and down:
+                    # refused or no DNS: the indexer is down, splitting would not help
                     raise SystemExit(f"indexer unreachable: {e}")
                 if attempt == 3:
-                    # the indexer drops heavy queries: let the caller split the window
+                    # timeouts and dropped connections come from heavy queries: split the window
                     return {"errors": [{"extensions": {"code": "MAX_ELEMENTS_REACHED"}},
                                        {"message": f"indexer unreachable: {e}"}]}
                 time.sleep(2 * (attempt + 1))
@@ -130,7 +131,7 @@ class Indexer:
         out = []
         msg_filter = 'MsgCall:{pkg_path:{eq:"%s"}}' % realm
         fields = "hash block_height messages{ typeUrl value{ ...on MsgCall{ caller pkg_path func } } }"
-        for tx in self.walk(msg_filter, fields, start, end, WINDOW, log, "calls"):
+        for tx in self.walk(msg_filter, fields, start, end, WINDOW, log, "transactions"):
             for i, m in enumerate(tx["messages"]):
                 v = m.get("value") or {}
                 if m.get("typeUrl") != "exec" or v.get("pkg_path") != realm:
@@ -618,6 +619,7 @@ def cmd_verify(a, log):
 
 
 def main(argv=None):
+    global FOOTFALL_NET
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in ("report", "attest", "verify", "-h", "--help"):
         argv.insert(0, "report")  # v0.1 style: footfall.py <realm> ...
@@ -642,7 +644,13 @@ def main(argv=None):
             s.add_argument("--json", help="write the JSON snapshot here")
             s.add_argument("--md", help="write the Markdown report here (default: stdout)")
             s.add_argument("--key", default="mykey", help="gnokey key name for the attest command")
+        s.add_argument("--registry", choices=NETWORKS, default=FOOTFALL_NET,
+                       help="network of the Footfall realm to read from and publish to (default onyx)")
     a = p.parse_args(argv)
+    FOOTFALL_NET = a.registry
+    if a.cmd == "attest" and (a.team or a.no_chain_team):
+        # the realm stores only the team declared on-chain, so verify could not reproduce it
+        p.error("attest uses the team declared on-chain; declare extra wallets with SetTeam first")
     log = None if a.quiet else (lambda s: print(s, file=sys.stderr))
     if a.cmd == "verify":
         sys.exit(cmd_verify(a, log))
