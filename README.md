@@ -15,7 +15,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **33** (realm 18, example realm 3, collector 12) |
+| Tests | **40** (realm 20, example realm 3, collector 17), run on every push |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
@@ -55,6 +55,14 @@ A realm cannot read the transaction history of other realms, so the counting has
 
 ## Show your traction in your own realm
 
+A builder needs nobody's permission. From the address that owns `gno.land/r/<you>/...` on Onyx:
+
+1. `Register("onyx", "gno.land/r/<you>/app")` puts the realm in the registry.
+2. `SetTeam("onyx", "gno.land/r/<you>/app", "g1...,g1...")` names the team, so its wallets stop counting as users.
+3. `python3 footfall.py attest gno.land/r/<you>/app` computes the snapshot and prints the `Attest` call to sign. The registry shows it with a `self` flag, and anyone can `verify` it and `Confirm` or `Dispute` it on-chain.
+
+Then show it:
+
 ```go
 import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
 
@@ -70,6 +78,15 @@ renders a live line such as:
 The [example realm](showcase/showcase.gno), live at `footfall/example`, does exactly this for three realms, plus a trend line from `MAUs()`. Every read function is listed in [the API reference](docs/api.md).
 
 ## Try it in one minute
+
+No clone and no install: the collector is one file that uses only the Python standard library.
+
+```bash
+curl -sO https://raw.githubusercontent.com/lavinialencar/footfall/main/collector/footfall.py
+python3 footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
+```
+
+Or with the repository:
 
 ```bash
 git clone https://github.com/lavinialencar/footfall && cd footfall
@@ -151,8 +168,8 @@ The realm stays on Onyx with its history, and the collector keeps working agains
 1. **Direct calls only.** `MsgRun` scripts and realm-to-realm calls do not reach the realm as a `MsgCall`, so realms used mostly through other realms are undercounted.
 2. **Funding is traced one hop**, through bank sends. Coins moved through a realm or a second wallet are not followed.
 3. **Footfall counts addresses**, as the chain does. Session keys can make one person look like several wallets.
-4. **Block times are interpolated** from headers sampled every 20,000 blocks.
-5. **`verify` uses today's team.** If the owner changes it, older snapshots can recompute differently; each snapshot's method string records the team size and a hash of the list, so the change is visible.
+4. **Block times are interpolated** from headers sampled every 20,000 blocks, so a chain halt inside one gap (Onyx stopped for about an hour on 2026-12-14 to upgrade) is spread across it. Heights, and so the hash, are exact; only the dates of single calls can be off by that much.
+5. **Self-reported snapshots are only as good as their checks.** The owner chooses the team it declares. The hash makes the numbers checkable, the team each snapshot used is stored with it, and the page keeps the `self` flag next to the number of independent confirmations.
 
 ## Repository
 
@@ -172,7 +189,7 @@ scripts/test.sh     runs every test and the Gno linter
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (18 tests), example realm (3), collector (12), plus gno lint
+scripts/test.sh   # realm (20 tests), example realm (3), collector (17), plus gno lint
 ```
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.

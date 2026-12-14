@@ -21,6 +21,7 @@ These are plain functions: no transaction, no fee.
 | `Count() int` | number of registered projects |
 | `SnapshotLine(network, path string, toHeight int64) string` | one snapshot as a single line of numbers, used by `verify` |
 | `SnapshotMethod(network, path string, toHeight int64) string` | the method a snapshot was computed with |
+| `SnapshotTeam(network, path string, toHeight int64) string` | the team declared when the snapshot was attested; `verify` recomputes with it |
 
 `SnapshotMethod(network, path, toHeight)` returns that snapshot's method string, so `verify` recomputes with the same options and notices when the team changed since.
 
@@ -51,14 +52,15 @@ These are plain functions: no transaction, no fee.
 |---|---|---|
 | `Register(network, path)` | an attestor; or, on Onyx, the owner of the realm's address namespace | adds a realm to the registry; a namespace owner can register up to 10 |
 | `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the namespace owner has declared it, only the owner can change it |
-| `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor | publishes a snapshot; ranges must move forward |
+| `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor, or the namespace owner for its own realm on Onyx | publishes a snapshot; ranges must move forward. Owner snapshots are marked self-reported |
 | `Confirm(network, path, toHeight, dataHash)` | anyone but the attestor | co-signs a snapshot after recomputing the same hash; once per address, up to 20 |
 | `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |
-| `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out |
+| `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out, and a corrected one can replace it |
+| `Unregister(network, path)` | the admin | removes a realm registered by mistake or as spam |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
 
-Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
+Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallUnregistered`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
 
 ## Pages
 
