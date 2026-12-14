@@ -1,0 +1,19 @@
+name: verify
+# Every day, a machine nobody on the team controls recomputes the latest
+# on-chain snapshot of every tracked realm from the public indexer and
+# compares numbers and hash. The result is the job summary of each run.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Recompute every snapshot
+        run: python3 collector/footfall.py verify-all

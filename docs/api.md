@@ -46,6 +46,7 @@ These are plain functions: no transaction, no fee.
 | `Attestor` | who published it |
 | `Team` | the team declared when it was attested |
 | `SelfReported` | published by the realm's own namespace owner |
+| `CoAttestors` | other attestors that published identical numbers for the same range (v5) |
 | `Revoked`, `Disputes`, `Confirmed` | its status, the objections filed against it (each can be dismissed by the admin with a public reason), and who confirmed it |
 
 ## Write, as a transaction
@@ -54,7 +55,7 @@ These are plain functions: no transaction, no fee.
 |---|---|---|
 | `Register(network, path)` | an attestor; or, on Onyx, the owner of the realm's address namespace | adds a realm to the registry; a namespace owner can register up to 10 |
 | `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the namespace owner has declared it, only the owner can change it |
-| `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor, or the namespace owner for its own realm on Onyx | publishes a snapshot; ranges must move forward. Owner snapshots are marked self-reported |
+| `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor, or the namespace owner for its own realm on the registry's network | publishes a snapshot; ranges must move forward. Owner snapshots are marked self-reported. In v5, a second attestor sending the same range co-signs it if every number and the hash match, and is refused otherwise |
 | `Confirm(network, path, toHeight, dataHash)` | anyone except the attestor, the registrant, the namespace owner and the declared team | a signed, public statement that the caller ran `verify` and got this hash; the realm cannot check that it did. Once per address, up to 20 |
 | `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out, and a corrected one can replace it |
@@ -63,7 +64,7 @@ These are plain functions: no transaction, no fee.
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
 
-Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
+Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallCoAttested`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
 
 ## Pages
 

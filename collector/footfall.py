@@ -629,17 +629,63 @@ def cmd_verify(a, log):
     return 0 if ok else 1
 
 
+def cmd_verify_all(a, log):
+    """Recompute the latest on-chain snapshot of every realm in docs/data and
+    print one table. Run daily by CI, so the check is public."""
+    import glob
+    import io
+    import contextlib
+    import os
+    here = os.path.dirname(os.path.abspath(__file__))
+    rows, bad = [], 0
+    for f in sorted(glob.glob(os.path.join(here, "..", "docs", "data", "*.json"))):
+        d = json.load(open(f))
+        args = d["snapshots"][-1]["args"]
+        net, realm, to = args[0], args[1], int(args[3])
+        ns = argparse.Namespace(network=net, realm=realm, to_height=to, days=35, no_funded=False,
+                                footfall=a.footfall, quiet=True)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                code = cmd_verify(ns, None)
+            result = "MATCH" if code == 0 else "MISMATCH"
+        except SystemExit as e:
+            msg = str(e)
+            if "not registered" in msg or "no snapshot ends" in msg:
+                result = "not on-chain yet"
+            else:
+                result = "error: " + msg.split(" - ")[-1][:120]
+        bad += result not in ("MATCH", "not on-chain yet")
+        rows.append(f"| {net} | `{realm}` | {to:,} | {result} |")
+        if log:
+            log(f"{result:<9} {net} {realm}")
+    md = ("| Network | Realm | Snapshot ends at | Result |\n|---|---|---|---|\n" + "\n".join(rows) +
+          f"\n\n**{sum('| MATCH |' in r for r in rows)} of {len(rows)}** latest snapshots recomputed to the same numbers "
+          f"and hash; {bad} failed.\n")
+    print(md)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write("# Footfall: daily public verification\n\n" + md)
+    return 1 if bad else 0
+
+
 def main(argv=None):
     global FOOTFALL_NET
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] not in ("report", "attest", "verify", "-h", "--help"):
+    if argv and argv[0] not in ("report", "attest", "verify", "verify-all", "-h", "--help"):
         argv.insert(0, "report")  # v0.1 style: footfall.py <realm> ...
     p = argparse.ArgumentParser(description="Product analytics for one Gno.land realm.")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, help_ in (("report", "print the report"),
                         ("attest", "report, plus the gnokey call that publishes the snapshot"),
-                        ("verify", "recompute an on-chain snapshot and compare")):
+                        ("verify", "recompute an on-chain snapshot and compare"),
+                        ("verify-all", "verify the latest snapshot of every realm in docs/data")):
         s = sub.add_parser(name, help=help_)
+        if name == "verify-all":
+            s.add_argument("--footfall", help="Footfall realm path (default: the registry of --registry)")
+            s.add_argument("--registry", choices=NETWORKS, default=FOOTFALL_NET)
+            s.add_argument("-q", "--quiet", action="store_true")
+            continue
         s.add_argument("realm", help="realm path, e.g. gno.land/r/gnoswap/router")
         s.add_argument("--network", choices=NETWORKS, default="onyx")
         s.add_argument("--days", type=int, default=35, help="look-back window in days (default 35)")
@@ -660,6 +706,8 @@ def main(argv=None):
     a = p.parse_args(argv)
     FOOTFALL_NET = a.registry
     a.footfall = a.footfall or REGISTRIES[a.registry]
+    if a.cmd == "verify-all":
+        sys.exit(cmd_verify_all(a, log_all := (None if a.quiet else (lambda s: print(s, file=sys.stderr)))))
     if a.cmd == "attest" and (a.team or a.no_chain_team):
         # the realm stores only the team declared on-chain, so verify could not reproduce it
         p.error("attest uses the team declared on-chain; declare extra wallets with SetTeam first")

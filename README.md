@@ -15,7 +15,8 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **44** (realm 23, example realm 3, collector 18), run by CI on every push [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **45** (realm 24, example realm 3, collector 18), run by CI on every push [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Daily public check | a GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash, on a machine the team does not control [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
@@ -146,7 +147,7 @@ A Gno realm can only see calls made to itself, from the moment it starts countin
 <details>
 <summary><b>What stops the attestor from publishing made-up numbers?</b></summary>
 
-The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` recomputes it with one command and no account. A match can be co-signed on-chain with `Confirm`, a mismatch filed with `Dispute`, and both show on the realm's page. What the realm does not do yet is check the numbers itself, and today there is one attestor. The admin can add more with `SetAttestor`, but each realm keeps a single series, so a second attestor would extend it, not run a parallel one. Per-attestor series are the next step for the registry.
+The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` recomputes it with one command and no account. A GitHub Action reruns `verify` on every tracked realm each day, on a machine the team does not control, and publishes the table. On mainnet (`v5`) a second attestor that recomputes the same range publishes through the same `Attest` call: identical numbers co-sign the snapshot (`+1` on the leaderboard), any difference is refused and pointed to `Dispute`. Anyone else can `Confirm` or `Dispute` on the realm's page. The realm still cannot check the numbers itself; it records who stands behind them.
 </details>
 
 <details>
@@ -176,7 +177,7 @@ Reading is free: badges, pages and `verify` need no account. Registering a realm
 <details>
 <summary><b>What happens after the hackathon?</b></summary>
 
-Both deployments stay up with their history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled run so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and one series per attestor, so independent attestors can publish side by side.
+Both deployments stay up with their history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled `attest` so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and inviting a second attestor outside the team.
 </details>
 
 ## Known limits
@@ -216,7 +217,7 @@ scripts/test.sh     runs every test and the Gno linter
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (23 tests), example realm (3), collector (18), plus gno lint
+scripts/test.sh   # realm (24 tests), example realm (3), collector (18), plus gno lint
 ```
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
