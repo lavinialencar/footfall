@@ -29,19 +29,12 @@ func Render(path string) string {
 func renderHome() string {
 	var b strings.Builder
 	b.WriteString("# Footfall\n\n")
-	b.WriteString("**Product analytics for Gno.land realms, published on-chain and verifiable.**\n\n")
-	b.WriteString("An explorer tells you how busy a realm is. Footfall tells you whether its users are real: ")
-	b.WriteString("how many people use it, whether they come back, which functions they use, and how much ")
-	b.WriteString("of the traffic is the team's own wallets or bots.\n\n")
-	b.WriteString("Every snapshot stores its block range, its method and a SHA-256 hash of its input. ")
-	b.WriteString("Anyone can rerun the [open-source collector](" + repo + "), get the same hash, ")
-	b.WriteString("and file a `Dispute` here if it does not match.\n\n")
+	b.WriteString("How many people use each realm, whether they come back, and how much of it is the team's own wallets. ")
+	b.WriteString(strconv.Itoa(projects.Size()) + " realms, every number checkable.\n\n")
 
 	measured, self, unknown := leaderboard()
-	b.WriteString("Counts direct calls to the realm (`MsgCall`). " + strconv.Itoa(projects.Size()) + " realms registered.\n\n")
 	b.WriteString("## Ranked by organic monthly active users\n\n")
-	b.WriteString("Organic = not the team, and not a wallet the team funded. The team is declared on-chain, ")
-	b.WriteString("or is the namespace owner for `gno.land/r/g1...` realms.\n\n")
+	b.WriteString("Organic = not the team, and not a wallet the team funded.\n\n")
 	table(&b, measured, "No realm with a known team yet.")
 	b.WriteString("## Team not declared\n\n")
 	b.WriteString("Organic numbers need a declared team, so these are ranked by all monthly active users. ")
@@ -51,8 +44,15 @@ func renderHome() string {
 	b.WriteString("Published by the realm's own owner. Never ranked against attested numbers; ")
 	b.WriteString("check them with `verify` and see the confirmations column.\n\n")
 	table(&b, self, "None yet.")
-	b.WriteString("Flags: ⚠ a warning on the realm's page, ⚑ disputes, ✓ confirmations by wallets outside the team, ")
-	b.WriteString("self = published by the realm's own owner.\n\n")
+	b.WriteString("Trend: monthly active users over the last snapshots. Flags: ⚠ a warning on the realm's page, ⚑ open disputes, ")
+	b.WriteString("✓ confirmations by wallets outside the team, +N more attestors published the identical numbers, ")
+	b.WriteString("self = published by the realm's own owner. Counts direct calls (`MsgCall`).\n\n")
+
+	b.WriteString("## How the numbers are checked\n\n")
+	b.WriteString("Every snapshot stores its block range, the team it used and a SHA-256 hash of its exact input. ")
+	b.WriteString("Anyone can rerun the [open-source collector](" + repo + ") and get the same hash. ")
+	b.WriteString("A second attestor that gets the same numbers co-signs the snapshot; anyone else can `Confirm` it ")
+	b.WriteString("or `Dispute` it, on the realm's page.\n\n")
 
 	b.WriteString("## Use it\n\n")
 	b.WriteString("1. **Register your realm:** `Register(\"" + HomeNetwork + "\", \"gno.land/r/<your address>/app\")`, from the address that owns the namespace.\n")
@@ -139,7 +139,7 @@ func renderProject(key string) string {
 	b.WriteString("| Organic share of calls | " + fmtRatio(s.OrganicShare) + " |\n")
 	b.WriteString("| Week-1 retention | " + fmtRatio(s.RetentionW1) + " |\n")
 	b.WriteString("| Busiest wallet's share of calls | " + fmtPermille(s.Top1Share) + " |\n")
-	b.WriteString("| Trend (monthly active vs previous snapshot) | " + trend(p) + " |\n")
+	b.WriteString("| Trend (monthly active, last snapshots) | " + trend(p) + " |\n")
 	b.WriteString("| Confirmations (outside the team) | " + strconv.Itoa(len(s.Confirmed)) + " |\n\n")
 	milestones(&b, p, s)
 
@@ -184,6 +184,9 @@ func renderProject(key string) string {
 
 	b.WriteString("## Verify\n\n")
 	b.WriteString("Input hash `" + s.DataHash + "`, method `" + s.Method + "`, attested by `" + s.Attestor.String() + "`")
+	for _, a := range s.CoAttestors {
+		b.WriteString(", co-attested by `" + a.String() + "`")
+	}
 	if s.SelfReported {
 		b.WriteString(", the realm's own namespace owner (self-reported)")
 	}
@@ -227,6 +230,9 @@ func warnFlag(s Snapshot) string {
 	if len(s.Confirmed) > 0 {
 		f += " ✓ " + strconv.Itoa(len(s.Confirmed))
 	}
+	if n := len(s.CoAttestors); n > 0 {
+		f += " +" + strconv.Itoa(n)
+	}
 	if s.SelfReported {
 		f += " self"
 	}
@@ -234,6 +240,8 @@ func warnFlag(s Snapshot) string {
 }
 
 // trend compares the latest monthly active users with the previous snapshot.
+// trend draws monthly active users over the last 8 live snapshots, then the
+// change since the previous one.
 func trend(p *Project) string {
 	var live []Snapshot
 	for _, s := range p.Snapshots {
@@ -244,14 +252,35 @@ func trend(p *Project) string {
 	if len(live) < 2 {
 		return "new"
 	}
+	if len(live) > 8 {
+		live = live[len(live)-8:]
+	}
+	bars := []string{"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"}
+	lo, hi := live[0].MAU, live[0].MAU
+	for _, s := range live {
+		if s.MAU < lo {
+			lo = s.MAU
+		}
+		if s.MAU > hi {
+			hi = s.MAU
+		}
+	}
+	line := ""
+	for _, s := range live {
+		i := 0
+		if hi > lo {
+			i = int((s.MAU - lo) * 7 / (hi - lo))
+		}
+		line += bars[i]
+	}
 	a, b := live[len(live)-2].MAU, live[len(live)-1].MAU
 	switch {
 	case b > a:
-		return "▲ +" + fmtInt(b-a)
+		return line + " ▲ +" + fmtInt(b-a)
 	case b < a:
-		return "▼ " + fmtInt(b-a)
+		return line + " ▼ " + fmtInt(b-a)
 	}
-	return "="
+	return line + " ="
 }
 
 // leaderboard splits the visible projects in three lists of up to 50 each:
@@ -266,7 +295,7 @@ func leaderboard() (measured, self, unknown []*Project) {
 		if p.Hidden != "" {
 			return false
 		}
-		if s, ok := latestOf(p); ok && s.SelfReported {
+		if s, ok := latestOf(p); ok && s.SelfReported && len(s.CoAttestors) == 0 {
 			self = append(self, p)
 		} else if ok && s.OrganicMAU != NA {
 			measured = append(measured, p)

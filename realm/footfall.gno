@@ -50,6 +50,7 @@ const (
 	EventRevoked     = "FootfallRevoked"
 	EventConfirmed   = "FootfallConfirmed"
 	EventHidden      = "FootfallHidden"
+	EventCoAttested  = "FootfallCoAttested"
 	EventDismissed   = "FootfallDismissed"
 )
 
@@ -85,7 +86,8 @@ type Snapshot struct {
 	SelfReported bool // attested by the realm's own namespace owner, not by an attestor
 	Revoked      bool
 	Disputes     []Objection
-	Confirmed    []address // wallets that recomputed it and got the same hash
+	Confirmed    []address // wallets that say they recomputed it and got the same hash
+	CoAttestors  []address // other attestors that published the identical snapshot
 }
 
 // Project is a registered realm on a network, with its team and history.
@@ -208,6 +210,28 @@ func Attest(
 	if network == HomeNetwork && toHeight > runtime.ChainHeight() {
 		panic("block range ends in the future")
 	}
+	// a second attestor that recomputed the same range co-signs the snapshot
+	// instead of starting a parallel series; any difference is refused
+	for i := len(p.Snapshots) - 1; i >= 0; i-- {
+		s := p.Snapshots[i]
+		if s.Revoked || s.FromHeight != fromHeight || s.ToHeight != toHeight {
+			continue
+		}
+		if self {
+			panic("this range is already published")
+		}
+		if s.Attestor == caller || hasAddress(s.CoAttestors, caller) {
+			panic("already attested by this address")
+		}
+		if s.DataHash != dataHash || s.Calls != calls || s.Users != users || s.WAU != wau || s.MAU != mau ||
+			s.OrganicUsers != organicUsers || s.OrganicMAU != organicMAU || s.OrganicShare != organicShare ||
+			s.RetentionW1 != retentionW1 || s.Top1Share != top1Share {
+			panic("differs from the published snapshot for this range: run verify, then file a Dispute")
+		}
+		p.Snapshots[i].CoAttestors = append(p.Snapshots[i].CoAttestors, caller)
+		chain.Emit(EventCoAttested, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
+		return
+	}
 	// a revoked snapshot does not block its corrected replacement
 	if last, ok := latestOf(p); ok && toHeight <= last.ToHeight {
 		panic("snapshot must end after the previous one")
@@ -323,7 +347,7 @@ func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
 	if dataHash != s.DataHash {
 		panic("hash does not match this snapshot: file a Dispute instead")
 	}
-	if caller == s.Attestor || caller == p.Registrant || namespaceAddress(p.Path) == caller ||
+	if caller == s.Attestor || hasAddress(s.CoAttestors, caller) || caller == p.Registrant || namespaceAddress(p.Path) == caller ||
 		strings.Contains(","+s.Team+",", ","+caller.String()+",") {
 		panic("the attestor, the owner and the team cannot confirm this snapshot")
 	}
@@ -555,6 +579,15 @@ func mustProject(k string) *Project {
 		panic("not registered: " + k)
 	}
 	return v.(*Project)
+}
+
+func hasAddress(list []address, a address) bool {
+	for _, x := range list {
+		if x == a {
+			return true
+		}
+	}
+	return false
 }
 
 // attestedOnce reports whether an attestor has published a snapshot of p.

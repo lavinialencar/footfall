@@ -99,7 +99,7 @@ func TestAttestValidation(cur realm, t *testing.T) {
 		Attest(cross(cur), net, path("none"), 1, 2, "2026-12-15", 1, 1, 1, 1, 1, 1, 0, 0, 0, "", "", hash)
 	})
 	bad("snapshot must end after the previous one", func() {
-		Attest(cross(cur), net, app, 1, 10, "2026-12-15", 10, 5, 1, 1, 1, 1, 0, 0, 0, "", "", hash)
+		Attest(cross(cur), net, app, 2, 10, "2026-12-15", 10, 5, 1, 1, 1, 1, 0, 0, 0, "", "", hash)
 	})
 	bad("inconsistent counts", func() {
 		Attest(cross(cur), net, app, 11, 12, "2026-12-15", 10, 50, 1, 1, 1, 1, 0, 0, 0, "", "", hash)
@@ -360,7 +360,7 @@ func TestRevokedSnapshotCanBeReplaced(cur realm, t *testing.T) {
 	s, _ := Latest(net, app)
 	uassert.Equal(t, int64(20), s.ToHeight)
 	uassert.Equal(t, int64(7), s.MAU)
-	uassert.AbortsContains(t, cur, "must end after", func() { attest(cur, app, 11, 20, 9, 7) })
+	uassert.AbortsContains(t, cur, "must end after", func() { attest(cur, app, 12, 20, 9, 7) })
 }
 
 func TestSelfReported(cur realm, t *testing.T) {
@@ -454,4 +454,22 @@ func TestMilestones(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, "## Milestone check"))
 	uassert.True(t, strings.Contains(page, "| Direct calls to the realm | 900 | met 500 | not yet 1,500 |"))
 	uassert.True(t, strings.Contains(page, "| Runs on mainnet | no |"))
+}
+
+func TestCoAttest(cur realm, t *testing.T) {
+	app := path("coattest")
+	second := testutils.TestAddress("second")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	SetAttestor(cross(cur), second, true)
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+
+	testing.SetRealm(testing.NewUserRealm(second))
+	uassert.AbortsContains(t, cur, "differs from the published snapshot", func() { attest(cur, app, 1, 10, 6, 4) })
+	attest(cur, app, 1, 10, 5, 4) // identical: co-signs, no second snapshot
+	uassert.Equal(t, 1, len(History(net, app, 10)))
+	uassert.AbortsContains(t, cur, "already attested", func() { attest(cur, app, 1, 10, 5, 4) })
+	uassert.AbortsContains(t, cur, "cannot confirm", func() { Confirm(cross(cur), net, app, 10, hash) })
+	uassert.True(t, strings.Contains(Render(net+":"+app), "co-attested by `"+second.String()+"`"))
+	uassert.True(t, strings.Contains(Render(""), " +1"))
 }
