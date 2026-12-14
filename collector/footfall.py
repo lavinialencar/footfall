@@ -20,7 +20,7 @@ the public indexer and compare it with what is stored on-chain.
 Standard library only. Python 3.9+.
 
     footfall.py report  gno.land/r/gnoswap/router --network mainnet
-    footfall.py attest  gno.land/r/ns/app --footfall gno.land/r/.../footfall/v2
+    footfall.py attest  gno.land/r/ns/app --footfall gno.land/r/.../footfall/v3
     footfall.py verify  gno.land/r/ns/app --to-height 1860065
 """
 
@@ -54,7 +54,7 @@ NETWORKS = {
 }
 
 # where the Footfall realm lives
-FOOTFALL_PKG = "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"
+FOOTFALL_PKG = "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"
 FOOTFALL_NET = "onyx"
 
 DAY = 86400

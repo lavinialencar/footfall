@@ -6,7 +6,7 @@ You do not need an account, a key or any trust in whoever published a number. Yo
 
 ## 1. Pick a snapshot
 
-Open a realm's page in the [registry](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2) and scroll to **Verify**. It shows the hash, the method and the exact command, for example:
+Open a realm's page in the [registry](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3) and scroll to **Verify**. It shows the hash, the method and the exact command, for example:
 
 ```bash
 python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
@@ -54,7 +54,7 @@ This is the real output for that snapshot, run on 2026-12-14 against Onyx. `-1` 
 Put the objection on-chain, where everyone who opens the realm's page will see it:
 
 ```bash
-gnokey maketx call -pkgpath gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2 \
+gnokey maketx call -pkgpath gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3 \
   -func Dispute -args onyx -args gno.land/r/gnoland/wugnot -args 1861186 \
   -args "users: stored 53, recomputed 52" \
   -gas-fee 100000ugnot -gas-wanted 10000000 -broadcast \

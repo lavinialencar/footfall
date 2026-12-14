@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2` on Onyx. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
+Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3` on Onyx. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
 
 ## Read, from any realm or with `vm/qeval`
 
@@ -60,5 +60,5 @@ Every write emits an event (`Registered`, `TeamSet`, `Attested`, `Disputed`, `Re
 
 | Path | Shows |
 |---|---|
-| `/r/.../footfall/v2` | the leaderboard, ranked by organic monthly active wallets (monthly active when organic is n/a) |
-| `/r/.../footfall/v2:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |
+| `/r/.../footfall/v3` | the leaderboard, ranked by organic monthly active wallets (monthly active when organic is n/a) |
+| `/r/.../footfall/v3:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |

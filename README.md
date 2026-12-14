@@ -1,8 +1,8 @@
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in four weeks while monthly active wallets fell 21%." width="100%"></a>
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in four weeks while monthly active wallets fell 21%." width="100%"></a>
 
 <p>
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/showcase"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/demo"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
 <a href="docs/verify.md"><img src="docs/assets/btn-verify.svg" alt="Verify a number" height="44"></a>&nbsp;
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
@@ -56,7 +56,7 @@ A realm cannot read the transaction history of other realms, so the counting has
 ## Show your traction in your own realm
 
 ```go
-import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"
+import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"
 
 func Render(_ string) string {
     return "# My app\n\n" + footfall.Badge("gno.land/r/you/app")

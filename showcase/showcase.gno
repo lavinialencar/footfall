@@ -1,13 +1,13 @@
-// Package showcase is a tiny realm that embeds Footfall, to show how any
+// Package demo is a tiny realm that embeds Footfall, to show how any
 // realm can display live, verifiable traction by importing it: one line per
 // realm, read straight from the Footfall registry on every render.
-package showcase
+package demo
 
 import (
 	"strconv"
 	"strings"
 
-	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"
+	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v3"
 )
 
 // tracked are the realms this page shows, as network and path.

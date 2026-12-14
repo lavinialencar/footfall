@@ -6,7 +6,7 @@ import (
 )
 
 // base is this realm's gnoweb path, for links.
-const base = "/r/" + string(Admin) + "/footfall/v2"
+const base = "/r/" + string(Admin) + "/footfall/v3"
 
 func backLink() string {
 	return "[Back to all realms](" + base + ")\n"
