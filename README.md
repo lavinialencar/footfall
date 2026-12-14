@@ -15,7 +15,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **40** (realm 20, example realm 3, collector 17), run on every push |
+| Tests | **42** (realm 22, example realm 3, collector 17) |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
@@ -169,7 +169,7 @@ The realm stays on Onyx with its history, and the collector keeps working agains
 2. **Funding is traced one hop**, through bank sends. Coins moved through a realm or a second wallet are not followed.
 3. **Footfall counts addresses**, as the chain does. Session keys can make one person look like several wallets.
 4. **Block times are interpolated** from headers sampled every 20,000 blocks, so a chain halt inside one gap (Onyx stopped for about an hour on 2026-12-14 to upgrade) is spread across it. Heights, and so the hash, are exact; only the dates of single calls can be off by that much.
-5. **Self-reported snapshots are only as good as their checks.** The owner chooses the team it declares. The hash makes the numbers checkable, the team each snapshot used is stored with it, and the page keeps the `self` flag next to the number of independent confirmations.
+5. **Self-reported snapshots are only as good as their checks.** The owner chooses the team it declares. The hash makes the numbers checkable, the team each snapshot used is stored with it, and the page keeps the `self` flag next to the number of confirmations from wallets outside the team; the owner, the team and the attestor cannot confirm. Once an attestor measures a realm, its owner can no longer self-report it.
 
 ## Repository
 
@@ -189,7 +189,7 @@ scripts/test.sh     runs every test and the Gno linter
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (20 tests), example realm (3), collector (17), plus gno lint
+scripts/test.sh   # realm (22 tests), example realm (3), collector (17), plus gno lint
 ```
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.

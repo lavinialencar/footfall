@@ -192,6 +192,11 @@ func Attest(
 		panic("only an attestor or the namespace owner can attest " + path)
 	}
 	p := mustProject(network + ":" + path)
+	// once an attestor measures a realm, the owner can no longer add its own
+	// snapshots, so self-reported ones can never evict or block attested ones
+	if self && attestedOnce(p) {
+		panic("an attestor measures this realm now; self-reported snapshots are closed")
+	}
 	if fromHeight <= 0 || toHeight < fromHeight {
 		panic("invalid block range")
 	}
@@ -311,8 +316,9 @@ func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
 	if dataHash != s.DataHash {
 		panic("hash does not match this snapshot: file a Dispute instead")
 	}
-	if caller == s.Attestor {
-		panic("the attestor cannot confirm its own snapshot")
+	if caller == s.Attestor || caller == p.Registrant || namespaceAddress(p.Path) == caller ||
+		strings.Contains(","+s.Team+",", ","+caller.String()+",") {
+		panic("the attestor, the owner and the team cannot confirm this snapshot")
 	}
 	if len(s.Confirmed) >= maxConfirms {
 		panic("this snapshot has enough confirmations")
@@ -513,6 +519,15 @@ func mustProject(k string) *Project {
 
 // ownsNamespace reports whether addr owns the address namespace of path,
 // as in gno.land/r/<addr>/....
+func attestedOnce(p *Project) bool {
+	for _, s := range p.Snapshots {
+		if !s.SelfReported {
+			return true
+		}
+	}
+	return false
+}
+
 func registeredBy(addr address) int {
 	n := 0
 	projects.Iterate("", "", func(_ string, v any) bool {

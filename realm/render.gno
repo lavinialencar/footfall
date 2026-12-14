@@ -37,7 +37,7 @@ func renderHome() string {
 	b.WriteString("Anyone can rerun the [open-source collector](" + repo + "), get the same hash, ")
 	b.WriteString("and file a `Dispute` here if it does not match.\n\n")
 
-	measured, unknown := leaderboard()
+	measured, self, unknown := leaderboard()
 	b.WriteString("Counts direct calls to the realm (`MsgCall`). " + strconv.Itoa(projects.Size()) + " realms registered.\n\n")
 	b.WriteString("## Ranked by organic monthly active users\n\n")
 	b.WriteString("Organic = not the team, and not a wallet the team funded. The team is declared on-chain, ")
@@ -47,7 +47,11 @@ func renderHome() string {
 	b.WriteString("Organic numbers need a declared team, so these are ranked by all monthly active users. ")
 	b.WriteString("The owner can fix that with one `SetTeam` call.\n\n")
 	table(&b, unknown, "None.")
-	b.WriteString("Flags: ⚠ a warning on the realm's page, ⚑ disputes, ✓ independent confirmations, ")
+	b.WriteString("## Self-reported\n\n")
+	b.WriteString("Published by the realm's own owner. Never ranked against attested numbers; ")
+	b.WriteString("check them with `verify` and see the confirmations column.\n\n")
+	table(&b, self, "None yet.")
+	b.WriteString("Flags: ⚠ a warning on the realm's page, ⚑ disputes, ✓ confirmations by wallets outside the team, ")
 	b.WriteString("self = published by the realm's own owner.\n\n")
 
 	b.WriteString("## Use it\n\n")
@@ -133,7 +137,8 @@ func renderProject(key string) string {
 	b.WriteString("| Week-1 retention | " + fmtRatio(s.RetentionW1) + " |\n")
 	b.WriteString("| Busiest wallet's share of calls | " + fmtPermille(s.Top1Share) + " |\n")
 	b.WriteString("| Trend (monthly active vs previous snapshot) | " + trend(p) + " |\n")
-	b.WriteString("| Independent confirmations | " + strconv.Itoa(len(s.Confirmed)) + " |\n\n")
+	b.WriteString("| Confirmations (outside the team) | " + strconv.Itoa(len(s.Confirmed)) + " |\n\n")
+	milestones(&b, p, s)
 
 	if w := warnings(s); w != "" {
 		b.WriteString(w + "\n")
@@ -245,17 +250,19 @@ func trend(p *Project) string {
 // organic numbers, by organic monthly active users, and realms whose team is
 // unknown, by monthly active users. Not declaring a team never ranks a realm
 // above one that did. Registration is capped, so this stays small.
-func leaderboard() (measured, unknown []*Project) {
+func leaderboard() (measured, self, unknown []*Project) {
 	projects.Iterate("", "", func(_ string, v any) bool {
 		p := v.(*Project)
-		if s, ok := latestOf(p); ok && s.OrganicMAU != NA {
+		if s, ok := latestOf(p); ok && s.SelfReported {
+			self = append(self, p)
+		} else if ok && s.OrganicMAU != NA {
 			measured = append(measured, p)
 		} else {
 			unknown = append(unknown, p)
 		}
 		return false
 	})
-	return top(measured, true), top(unknown, false)
+	return top(measured, true), top(self, false), top(unknown, false)
 }
 
 func top(rows []*Project, organic bool) []*Project {
@@ -328,4 +335,36 @@ func fmtRatio(p int64) string {
 		return "n/a"
 	}
 	return fmtPermille(p)
+}
+
+// milestones checks the latest snapshot against the usage thresholds of the
+// Gnome Tavern continuity bonus (months 3 and 6). Team wallets do not count
+// there, so organic numbers are used whenever the team is known.
+func milestones(b *strings.Builder, p *Project, s Snapshot) {
+	users, mau, calls, basis := s.Users, s.MAU, s.Calls, "all wallets: the team is not known, so these can include it"
+	if s.OrganicUsers != NA {
+		users, mau, calls, basis = s.OrganicUsers, s.OrganicMAU, s.Calls*s.OrganicShare/1000, "organic only: team wallets and wallets they funded are left out"
+	}
+	b.WriteString("## Milestone check: Gnome Tavern continuity bonus\n\n")
+	b.WriteString("Latest snapshot, " + basis + ". Unique addresses and calls are counted within the snapshot's range.\n\n")
+	b.WriteString("| Requirement | This realm | Month 3 | Month 6 |\n|---|---|---|---|\n")
+	onMain := "no"
+	if p.Network == "mainnet" {
+		onMain = "yes"
+	}
+	b.WriteString("| Runs on mainnet | " + onMain + " | " + mark(p.Network == "mainnet") + " | " + mark(p.Network == "mainnet") + " |\n")
+	row := func(name string, v, m3, m6 int64) {
+		b.WriteString("| " + name + " | " + fmtInt(v) + " | " + mark(v >= m3) + " " + fmtInt(m3) + " | " + mark(v >= m6) + " " + fmtInt(m6) + " |\n")
+	}
+	row("Unique addresses", users, 50, 100)
+	row("Calls to the realm", calls, 500, 1500)
+	row("Monthly active", mau, 20, 50)
+	b.WriteString("\n")
+}
+
+func mark(ok bool) string {
+	if ok {
+		return "met"
+	}
+	return "not yet"
 }

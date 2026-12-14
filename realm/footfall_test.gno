@@ -334,14 +334,14 @@ func TestConfirm(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(Admin))
 	register(cur, app)
 	attest(cur, app, 1, 10, 5, 4)
-	uassert.AbortsContains(t, cur, "cannot confirm its own", func() { Confirm(cross(cur), net, app, 10, hash) })
+	uassert.AbortsContains(t, cur, "cannot confirm this snapshot", func() { Confirm(cross(cur), net, app, 10, hash) })
 
 	testing.SetRealm(testing.NewUserRealm(bob))
 	other := "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 	uassert.AbortsContains(t, cur, "hash does not match", func() { Confirm(cross(cur), net, app, 10, other) })
 	Confirm(cross(cur), net, app, 10, hash)
 	uassert.AbortsContains(t, cur, "already confirmed", func() { Confirm(cross(cur), net, app, 10, hash) })
-	uassert.True(t, strings.Contains(Render(net+":"+app), "| Independent confirmations | 1 |"))
+	uassert.True(t, strings.Contains(Render(net+":"+app), "| Confirmations (outside the team) | 1 |"))
 	uassert.True(t, strings.Contains(Render(""), "✓ 1"))
 	uassert.AbortsContains(t, cur, "no markdown or links", func() { Dispute(cross(cur), net, app, 10, "see https://x.y") })
 }
@@ -394,4 +394,34 @@ func TestUnregister(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(Admin))
 	Unregister(cross(cur), net, app)
 	uassert.False(t, IsRegistered(net, app))
+}
+
+func TestSelfReportedCannotGameTheRanking(cur realm, t *testing.T) {
+	own := "gno.land/r/" + alice.String() + "/brag"
+	testing.SetRealm(testing.NewUserRealm(alice))
+	register(cur, own)
+	attest(cur, own, 1, 10, 900, 800) // a big self-reported number
+	home := Render("")
+	iSelf := strings.Index(home, "## Self-reported")
+	uassert.True(t, iSelf > 0 && strings.Index(home, "onyx:"+own) > iSelf)
+
+	// the owner and its team cannot confirm it
+	uassert.AbortsContains(t, cur, "cannot confirm", func() { Confirm(cross(cur), net, own, 10, hash) })
+
+	// once the attestor measures it, the owner cannot self-report any more
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	attest(cur, own, 11, 20, 50, 40)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	uassert.AbortsContains(t, cur, "self-reported snapshots are closed", func() { attest(cur, own, 21, 30, 5, 4) })
+}
+
+func TestMilestones(cur realm, t *testing.T) {
+	app := path("milestone")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 60, 25) // helper: organic users = mau-1, organic share 90%
+	page := Render(net + ":" + app)
+	uassert.True(t, strings.Contains(page, "## Milestone check"))
+	uassert.True(t, strings.Contains(page, "| Calls to the realm | 900 | met 500 | not yet 1,500 |"))
+	uassert.True(t, strings.Contains(page, "| Runs on mainnet | no |"))
 }
