@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
+	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5"
 )
 
 // tracked are the realms this page shows, as network and path.
@@ -19,7 +19,7 @@ var tracked = [][2]string{
 
 func Render(_ string) string {
 	var b strings.Builder
-	b.WriteString("# Footfall showcase\n\n")
+	b.WriteString("# Footfall example realm\n\n")
 	b.WriteString("This realm imports `footfall` and renders each badge live, with the monthly active users ")
 	b.WriteString("of the last snapshots as a trend line. The code is one import and one call per realm:\n\n")
 	b.WriteString("    footfall.BadgeOn(\"mainnet\", \"gno.land/r/gnoswap/router\")\n\n")

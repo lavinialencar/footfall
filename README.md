@@ -15,7 +15,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **42** (realm 22, example realm 3, collector 17), run by CI on every push [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **44** (realm 23, example realm 3, collector 18), run by CI on every push [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
@@ -24,7 +24,7 @@ Grant committees, hackathon judges, investors and builders mostly look at **tran
 
 <img src="docs/assets/compare.svg" alt="Calls versus wallets: bubblerumble6 has 6,099 calls from 28 wallets; gnoswap/order/dca has 2,932 calls from 4 wallets; an Onyx prediction market has 21 wallets and 0 organic, all of them the owner or wallets it funded; an Onyx party game has 20 wallets and 4 organic." width="100%">
 
-**How to read it.** `gnoswap/order/dca` looks like one of the busiest realms on mainnet: 2,932 calls. Four wallets made them. On Onyx, every one of the 21 wallets that used a prediction-market realm is either its owner or a wallet the owner had sent coins to, so its organic count is zero. Owners funding their testers is normal on a testnet. An explorer shows none of this, although it all comes from public chain data.
+**How to read it.** Footfall counts direct calls (`MsgCall`) only, the same rule the Builder Retention Prize uses; realms reached mostly through other realms or `MsgRun` scripts show fewer calls than they serve. `gnoswap/order/dca` looks like one of the busiest realms on mainnet: 2,932 calls. Four wallets made them. On Onyx, every one of the 21 wallets that used a prediction-market realm is either its owner or a wallet the owner had sent coins to, so its organic count is zero. Owners funding their testers is normal on a testnet. An explorer shows none of this, although it all comes from public chain data.
 
 ## What it shows over time
 
@@ -55,7 +55,7 @@ A realm cannot read the transaction history of other realms, so the counting has
 
 ## Show your traction in your own realm
 
-A builder needs nobody's permission. From the address that owns `gno.land/r/<you>/...` on Onyx:
+A builder needs nobody's permission. From the address that owns `gno.land/r/<you>/...` on the network the registry runs on:
 
 1. `Register("onyx", "gno.land/r/<you>/app")` puts the realm in the registry.
 2. `SetTeam("onyx", "gno.land/r/<you>/app", "g1...,g1...")` names the team, so its wallets stop counting as users.
@@ -64,7 +64,7 @@ A builder needs nobody's permission. From the address that owns `gno.land/r/<you
 Then show it:
 
 ```go
-import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
+import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5" // footfall/v4 on Onyx
 
 func Render(_ string) string {
     return "# My app\n\n" + footfall.Badge("gno.land/r/you/app")
@@ -135,7 +135,7 @@ and `verify` on the same snapshot ends with `MATCH`; the full output is in [docs
 
 The full method, with a worked example from real data, is in [docs/method.md](docs/method.md).
 
-## Questions a careful reader asks
+## FAQ
 
 <details>
 <summary><b>Why not count on-chain, inside the realm?</b></summary>
@@ -176,7 +176,7 @@ Reading is free: badges, pages and `verify` need no account. Registering a realm
 <details>
 <summary><b>What happens after the hackathon?</b></summary>
 
-The realm stays on Onyx with its history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled run so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and one series per attestor, so independent attestors can publish side by side.
+Both deployments stay up with their history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled run so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and one series per attestor, so independent attestors can publish side by side.
 </details>
 
 ## Known limits
@@ -186,6 +186,17 @@ The realm stays on Onyx with its history, and the collector keeps working agains
 3. **Footfall counts addresses**, as the chain does. Session keys can make one person look like several wallets.
 4. **Block times are interpolated** from headers sampled every 20,000 blocks, so a chain halt inside one gap (Onyx stopped for about an hour on 2026-12-14 to upgrade) is spread across it. Heights, and so the hash, are exact; only the dates of single calls can be off by that much.
 5. **Self-reported snapshots are only as good as their checks.** The owner chooses the team it declares. The hash makes the numbers checkable, the team each snapshot used is stored with it, and the page keeps the `self` flag next to the number of confirmations from wallets outside the team; the owner, the team and the attestor cannot confirm. Once an attestor measures a realm, its owner can no longer self-report it.
+
+## Deployments
+
+| Network | Realm | Code |
+|---|---|---|
+| Gno.land mainnet | `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5` and `.../footfall/example` | this branch (`main`) |
+| Onyx testnet | [`footfall/v4`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4) and [`footfall/example`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example) | tag [`onyx-v4`](https://github.com/lavinialencar/footfall/tree/onyx-v4) |
+
+Gno packages cannot be changed once published, so each fix that touches the realm gets a new path. `footfall/v2`, `footfall/v3` and `footfall/demo` on Onyx are earlier versions, kept only because the chain keeps them. Mainnet `v5` adds `Hide` and `DismissDispute` for spam, and says plainly that a confirmation is a claim, not a proof.
+
+The Builder Retention Prize thresholds used in the milestone check come from the [hackathon page](https://dorahacks.io/hackathon/gnome-tavern/detail).
 
 ## Repository
 
@@ -205,7 +216,7 @@ scripts/test.sh     runs every test and the Gno linter
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (22 tests), example realm (3), collector (17), plus gno lint
+scripts/test.sh   # realm (23 tests), example realm (3), collector (18), plus gno lint
 ```
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.

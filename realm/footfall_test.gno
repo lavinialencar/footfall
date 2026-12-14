@@ -260,7 +260,7 @@ func TestRankingSplit(cur realm, t *testing.T) {
 	register(cur, big)
 	register(cur, small)
 	attestNA(cur, big, 1, 10, 200, 100) // 100 monthly active, team unknown
-	attest(cur, small, 1, 10, 6, 5)      // 5 monthly active, 4 organic
+	attest(cur, small, 1, 10, 6, 5)     // 5 monthly active, 4 organic
 
 	home := Render("")
 	iSmall := strings.Index(home, "onyx:"+small)
@@ -341,7 +341,10 @@ func TestConfirm(cur realm, t *testing.T) {
 	uassert.AbortsContains(t, cur, "hash does not match", func() { Confirm(cross(cur), net, app, 10, other) })
 	Confirm(cross(cur), net, app, 10, hash)
 	uassert.AbortsContains(t, cur, "already confirmed", func() { Confirm(cross(cur), net, app, 10, hash) })
-	uassert.True(t, strings.Contains(Render(net+":"+app), "| Confirmations (outside the team) | 1 |"))
+	page := Render(net + ":" + app)
+	uassert.True(t, strings.Contains(page, "| Confirmations (outside the team) | 1 |"))
+	uassert.True(t, strings.Contains(page, "not a proof"))
+	uassert.False(t, strings.Contains(page, "Confirm(\"")) // the page never hands out a ready-made Confirm
 	uassert.True(t, strings.Contains(Render(""), "✓ 1"))
 	uassert.AbortsContains(t, cur, "no markdown or links", func() { Dispute(cross(cur), net, app, 10, "see https://x.y") })
 }
@@ -385,15 +388,42 @@ func TestSelfReported(cur realm, t *testing.T) {
 	uassert.AbortsContains(t, cur, "only an attestor or the namespace owner", func() { attest(cur, own, 11, 20, 5, 4) })
 }
 
-func TestUnregister(cur realm, t *testing.T) {
-	app := path("gone")
+func TestHide(cur realm, t *testing.T) {
+	app := path("hidden")
 	testing.SetRealm(testing.NewUserRealm(Admin))
 	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
 	testing.SetRealm(testing.NewUserRealm(bob))
-	uassert.AbortsContains(t, cur, "caller is not owner", func() { Unregister(cross(cur), net, app) })
+	uassert.AbortsContains(t, cur, "caller is not owner", func() { Hide(cross(cur), net, app, "spam") })
 	testing.SetRealm(testing.NewUserRealm(Admin))
-	Unregister(cross(cur), net, app)
-	uassert.False(t, IsRegistered(net, app))
+	Hide(cross(cur), net, app, "registered by mistake")
+	uassert.False(t, strings.Contains(Render(""), "onyx:"+app))
+	uassert.True(t, strings.Contains(Render(net+":"+app), "Hidden from the leaderboard by the admin: registered by mistake"))
+	_, ok := Latest(net, app) // history stays readable
+	uassert.True(t, ok)
+	Hide(cross(cur), net, app, "")
+	uassert.True(t, strings.Contains(Render(""), "onyx:"+app))
+}
+
+func TestDismissDispute(cur realm, t *testing.T) {
+	app := path("dismiss")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+	for i := 0; i < 10; i++ {
+		testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("spam" + strconv.Itoa(i))))
+		Dispute(cross(cur), net, app, 10, "junk")
+	}
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsContains(t, cur, "too many open disputes", func() { Dispute(cross(cur), net, app, 10, "real issue") })
+
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	DismissDispute(cross(cur), net, app, 10, 0, "no reason given")
+	testing.SetRealm(testing.NewUserRealm(bob))
+	Dispute(cross(cur), net, app, 10, "real issue") // a slot is free again
+	page := Render(net + ":" + app)
+	uassert.True(t, strings.Contains(page, "Dismissed by the admin: no reason given"))
+	uassert.True(t, strings.Contains(page, "real issue"))
 }
 
 func TestSelfReportedCannotGameTheRanking(cur realm, t *testing.T) {
@@ -422,6 +452,6 @@ func TestMilestones(cur realm, t *testing.T) {
 	attest(cur, app, 1, 10, 60, 25) // helper: organic users = mau-1, organic share 90%
 	page := Render(net + ":" + app)
 	uassert.True(t, strings.Contains(page, "## Milestone check"))
-	uassert.True(t, strings.Contains(page, "| Transactions calling the realm directly | 900 | met 500 | not yet 1,500 |"))
+	uassert.True(t, strings.Contains(page, "| Direct calls to the realm | 900 | met 500 | not yet 1,500 |"))
 	uassert.True(t, strings.Contains(page, "| Runs on mainnet | no |"))
 }

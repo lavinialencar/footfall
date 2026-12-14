@@ -5,14 +5,14 @@ import (
 	"testing"
 
 	"gno.land/p/nt/uassert/v0"
-	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
+	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5"
 )
 
 const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 func TestRenderWithoutData(t *testing.T) {
 	out := Render("")
-	uassert.True(t, strings.Contains(out, "# Footfall showcase"))
+	uassert.True(t, strings.Contains(out, "# Footfall example realm"))
 	uassert.True(t, strings.Contains(out, "Footfall: no data yet"))
 }
 

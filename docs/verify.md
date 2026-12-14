@@ -24,7 +24,7 @@ python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --
 What happens, in order:
 
 1. It reads the stored snapshot from the realm with a read-only query (`SnapshotLine`), so nothing is signed or paid.
-2. It reads the team declared for that realm, from the same realm.
+2. It reads the team the snapshot was computed with (`SnapshotTeam`), stored with the snapshot, and the method string, so it recomputes with the same options.
 3. It fetches every call in the same block range from the public indexer, traces funding the same way, and computes every metric and the SHA-256 of the input.
 4. It compares each field and prints the result.
 
@@ -73,5 +73,5 @@ The reason is plain text, up to 200 characters. Anyone can dispute; a snapshot h
 
 ## Why a correct snapshot can still differ
 
-1. **The team changed.** `verify` uses the team declared today. The snapshot's method string ends with the team size and the first characters of its hash (`team=1:c84d9fa9cb9a`); if those differ from today's, the organic numbers will too, and that is expected.
+1. **An older registry.** Footfall v4 and later store the team with each snapshot, so a later `SetTeam` does not change the result. Against an older registry, `verify` falls back to the team declared today and says so when it differs from the one in the method string.
 2. **The indexer is behind.** A snapshot ending in the last few minutes may not be fully indexed yet. For this reason the collector ends a snapshot 300 blocks behind the tip unless `--to-height` says otherwise.

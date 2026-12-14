@@ -54,9 +54,13 @@ NETWORKS = {
     },
 }
 
-# where the Footfall realm lives
-FOOTFALL_PKG = "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"
+# where the Footfall realm lives on each network
+REGISTRIES = {
+    "onyx": "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4",
+    "mainnet": "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5",
+}
 FOOTFALL_NET = "onyx"
+FOOTFALL_PKG = REGISTRIES[FOOTFALL_NET]
 
 DAY = 86400
 WINDOW = 100_000  # blocks per indexer page, split automatically when too large
@@ -615,6 +619,13 @@ def cmd_verify(a, log):
         ok &= same
         print(f"  {'ok ' if same else 'DIFF'} {k:<14} on-chain {onchain[k]!s:<20} recomputed {v}")
     print("MATCH" if ok else "MISMATCH: file it with Dispute(network, path, toHeight, reason)")
+    if ok and not revoked:
+        n = NETWORKS[FOOTFALL_NET]
+        print("\nTo put your confirmation on the realm's page, sign:\n")
+        print(f"gnokey maketx call -pkgpath {a.footfall} -func Confirm "
+              f"-args {a.network} -args {a.realm} -args {a.to_height} -args {mine['data_hash']} "
+              f"-gas-fee 100000ugnot -gas-wanted 5000000 -broadcast -chainid {n['chain_id']} "
+              f"-remote {n['rpc']} <your key>")
     return 0 if ok else 1
 
 
@@ -634,7 +645,7 @@ def main(argv=None):
         s.add_argument("--days", type=int, default=35, help="look-back window in days (default 35)")
         s.add_argument("--to-height", type=int, help="end block (default: latest)", required=name == "verify")
         s.add_argument("--no-funded", action="store_true", help="do not exclude wallets the team funded")
-        s.add_argument("--footfall", default=FOOTFALL_PKG, help="Footfall realm path")
+        s.add_argument("--footfall", help="Footfall realm path (default: the registry of --registry)")
         s.add_argument("-q", "--quiet", action="store_true")
         if name != "verify":
             s.add_argument("--from-height", type=int, help="start block (overrides --days)")
@@ -648,6 +659,7 @@ def main(argv=None):
                        help="network of the Footfall realm to read from and publish to (default onyx)")
     a = p.parse_args(argv)
     FOOTFALL_NET = a.registry
+    a.footfall = a.footfall or REGISTRIES[a.registry]
     if a.cmd == "attest" and (a.team or a.no_chain_team):
         # the realm stores only the team declared on-chain, so verify could not reproduce it
         p.error("attest uses the team declared on-chain; declare extra wallets with SetTeam first")

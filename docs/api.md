@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4` on Onyx. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
+Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5` (this repository, for mainnet). Onyx runs `footfall/v4`, tag [`onyx-v4`](https://github.com/lavinialencar/footfall/tree/onyx-v4), which has the same read API without `Hide` and `DismissDispute`. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
 
 ## Read, from any realm or with `vm/qeval`
 
@@ -10,7 +10,7 @@ These are plain functions: no transaction, no fee.
 
 | Function | Returns |
 |---|---|
-| `Badge(path string) string` | one Markdown line with the latest numbers of a realm on Onyx |
+| `Badge(path string) string` | one Markdown line with the latest numbers of a realm on the network the registry runs on |
 | `BadgeOn(network, path string) string` | the same, for a realm on another network |
 | `Latest(network, path string) (Snapshot, bool)` | the newest snapshot that is not revoked |
 | `History(network, path string, n int) []Snapshot` | up to `n` newest snapshots, oldest first, revoked ones included |
@@ -44,7 +44,9 @@ These are plain functions: no transaction, no fee.
 | `Method` | collector version and options |
 | `DataHash` | hex SHA-256 of the collector's input |
 | `Attestor` | who published it |
-| `Revoked`, `Disputes` | its status and the objections filed against it |
+| `Team` | the team declared when it was attested |
+| `SelfReported` | published by the realm's own namespace owner |
+| `Revoked`, `Disputes`, `Confirmed` | its status, the objections filed against it (each can be dismissed by the admin with a public reason), and who confirmed it |
 
 ## Write, as a transaction
 
@@ -53,18 +55,19 @@ These are plain functions: no transaction, no fee.
 | `Register(network, path)` | an attestor; or, on Onyx, the owner of the realm's address namespace | adds a realm to the registry; a namespace owner can register up to 10 |
 | `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the namespace owner has declared it, only the owner can change it |
 | `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor, or the namespace owner for its own realm on Onyx | publishes a snapshot; ranges must move forward. Owner snapshots are marked self-reported |
-| `Confirm(network, path, toHeight, dataHash)` | anyone but the attestor | co-signs a snapshot after recomputing the same hash; once per address, up to 20 |
+| `Confirm(network, path, toHeight, dataHash)` | anyone except the attestor, the registrant, the namespace owner and the declared team | a signed, public statement that the caller ran `verify` and got this hash; the realm cannot check that it did. Once per address, up to 20 |
 | `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out, and a corrected one can replace it |
-| `Unregister(network, path)` | the admin | removes a realm registered by mistake or as spam |
+| `Hide(network, path, reason)` | the admin | takes a realm off the leaderboard with a public reason; its page and history stay. An empty reason shows it again |
+| `DismissDispute(network, path, toHeight, index, reason)` | the admin | marks a spam objection as dismissed, with a public reason, freeing one of the 10 open slots; the objection stays visible |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
 
-Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallUnregistered`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
+Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
 
 ## Pages
 
 | Path | Shows |
 |---|---|
-| `/r/.../footfall/v4` | the leaderboard in two parts: realms with a known team, by organic monthly active wallets; then realms without one, by monthly active wallets. ⚠ marks a warning, ⚑ a disputed snapshot |
+| `/r/.../footfall/v4` | the leaderboard in three parts: attested realms with a known team, by organic monthly active wallets; realms without one, by monthly active wallets; then self-reported realms, never ranked against attested ones. Hidden realms are left out. ⚠ marks a warning, ⚑ open disputes, ✓ confirmations, `self` a self-reported snapshot |
 | `/r/.../footfall/v4:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |

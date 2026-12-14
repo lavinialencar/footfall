@@ -13,7 +13,7 @@ A snapshot covers a block range, not a vague "last month". The collector finds i
 | Start | **1,017,567** | 2026-11-09 |
 | End | **1,861,186** | 2026-12-14 |
 
-Inside the range, the time of any block is interpolated from block headers sampled every 20,000 blocks. That is accurate to a few minutes, far below the one-day resolution of the metrics.
+Inside the range, the time of any block is interpolated from block headers sampled every 20,000 blocks. Between samples the error is usually a few minutes, but a chain halt inside one gap spreads over it (up to about an hour on Onyx on 2026-12-14). Heights, and so the hash, are exact. Either way the error stays far below the one-day resolution of the metrics.
 
 ## 2. Read every call
 

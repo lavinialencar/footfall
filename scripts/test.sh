@@ -9,10 +9,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R "$root/examples" "$work/"
 dest="$work/examples/gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall"
-mkdir -p "$dest/v4" "$dest/example"
-cp "$here"/realm/* "$dest/v4/"
+mkdir -p "$dest/v5" "$dest/example"
+cp "$here"/realm/* "$dest/v5/"
 cp "$here"/showcase/* "$dest/example/"
 export GNOHOME="$work/gnohome"
-(cd "$dest/v4" && gno test . && gno lint .)
+(cd "$dest/v5" && gno test . && gno lint .)
 (cd "$dest/example" && gno test . && gno lint .)
 python3 -m unittest discover -s "$here/collector" -p 'test_*.py'

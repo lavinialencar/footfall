@@ -49,14 +49,17 @@ const (
 	EventDisputed    = "FootfallDisputed"
 	EventRevoked     = "FootfallRevoked"
 	EventConfirmed   = "FootfallConfirmed"
-	EventUnregistered = "FootfallUnregistered"
+	EventHidden      = "FootfallHidden"
+	EventDismissed   = "FootfallDismissed"
 )
 
 // Objection is a public dispute filed against a snapshot.
 type Objection struct {
-	By     address
-	Height int64
-	Reason string
+	By            address
+	Height        int64
+	Reason        string
+	Dismissed     bool // set by the admin, with a public reason; the objection stays visible
+	DismissReason string
 }
 
 // Snapshot is one measurement of a realm over a block range.
@@ -66,14 +69,14 @@ type Snapshot struct {
 	ToHeight     int64
 	Date         string // UTC day the range ends, YYYY-MM-DD
 	Calls        int64
-	Users        int64 // unique callers in the range
-	WAU          int64 // active in the last 7 days of the range
-	MAU          int64 // active in the last 30 days of the range
-	OrganicUsers int64 // users that are not the team or wallets it funded, or NA
-	OrganicMAU   int64 // organic users active in the last 30 days, or NA
-	OrganicShare int64 // permille of calls made by organic users, or NA
-	RetentionW1  int64 // permille of a weekly cohort that came back the next week, or NA
-	Top1Share    int64 // permille of calls made by the single busiest wallet
+	Users        int64  // unique callers in the range
+	WAU          int64  // active in the last 7 days of the range
+	MAU          int64  // active in the last 30 days of the range
+	OrganicUsers int64  // users that are not the team or wallets it funded, or NA
+	OrganicMAU   int64  // organic users active in the last 30 days, or NA
+	OrganicShare int64  // permille of calls made by organic users, or NA
+	RetentionW1  int64  // permille of a weekly cohort that came back the next week, or NA
+	Top1Share    int64  // permille of calls made by the single busiest wallet
 	TopFuncs     string // "Func:calls:callers,..." sorted by calls
 	Method       string // collector version and options: what it takes to recompute
 	DataHash     string // hex SHA-256 of the collector's canonical input
@@ -94,6 +97,7 @@ type Project struct {
 	Team       string // comma-separated team wallets, declared on-chain by the owner
 	TeamBy     address
 	Snapshots  []Snapshot
+	Hidden     string // non-empty: the admin hid it from the leaderboard, for this reason
 }
 
 // Key is how a project is addressed: "network:path".
@@ -143,6 +147,7 @@ func Register(cur realm, network, path string) {
 // numbers. Callable by the namespace owner (home network) or an attestor.
 func SetTeam(cur realm, network, path, wallets string) {
 	caller := cur.Previous().Address()
+	network, path = strings.TrimSpace(network), strings.TrimSpace(path)
 	p := mustProject(network + ":" + path)
 	owner := network == HomeNetwork && ownsNamespace(caller, path)
 	if !IsAttestor(caller) && !owner {
@@ -288,8 +293,8 @@ func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 		panic("reason must be 1 to 200 characters, no markdown or links")
 	}
 	i := snapshotIndex(p, toHeight)
-	if len(p.Snapshots[i].Disputes) >= maxDisputes {
-		panic("too many disputes on this snapshot")
+	if activeDisputes(p.Snapshots[i]) >= maxDisputes {
+		panic("too many open disputes on this snapshot")
 	}
 	for _, d := range p.Snapshots[i].Disputes {
 		if d.By == caller {
@@ -302,9 +307,11 @@ func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 	chain.Emit(EventDisputed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
 }
 
-// Confirm records that the caller recomputed the snapshot that ends at
-// toHeight (footfall.py verify) and got the same input hash. Anyone but the
-// attestor can confirm, once per snapshot; the page shows how many did.
+// Confirm records the caller's statement that it ran footfall.py verify on
+// the snapshot that ends at toHeight and got the same input hash. The realm
+// cannot check that it did: a confirmation is a signed, public statement,
+// not a proof. The attestor, the registrant, the namespace owner and the
+// declared team cannot confirm, and each address confirms once.
 func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
@@ -340,14 +347,47 @@ func SnapshotTeam(network, path string, toHeight int64) string {
 	return p.Snapshots[snapshotIndex(p, toHeight)].Team
 }
 
-// Unregister removes a realm and its history. Admin only, for spam and
-// mistakes; the events of its snapshots stay on-chain.
-func Unregister(cur realm, network, path string) {
+// Hide takes a realm off the leaderboard, for spam or a mistake, with a
+// public reason. Its history stays readable on its own page. An empty reason
+// shows it again. Admin only.
+func Hide(cur realm, network, path, reason string) {
 	admin.AssertOwnedBy(cur.Previous().Address())
-	k := network + ":" + path
-	mustProject(k)
-	projects.Remove(k)
-	chain.Emit(EventUnregistered, "key", k)
+	p := mustProject(network + ":" + path)
+	reason = strings.TrimSpace(reason)
+	if len(reason) > 200 || !safeText(reason) || strings.Contains(reason, "://") {
+		panic("reason must be up to 200 characters, no markdown or links")
+	}
+	p.Hidden = reason
+	chain.Emit(EventHidden, "key", p.Key(), "hidden", strconv.FormatBool(reason != ""))
+}
+
+// DismissDispute marks one objection as dismissed, with a public reason, so
+// that spam cannot fill the open-dispute slots of a snapshot. The objection
+// and the reason stay on the realm's page. Admin only.
+func DismissDispute(cur realm, network, path string, toHeight int64, index int, reason string) {
+	admin.AssertOwnedBy(cur.Previous().Address())
+	p := mustProject(network + ":" + path)
+	i := snapshotIndex(p, toHeight)
+	reason = strings.TrimSpace(reason)
+	if reason == "" || len(reason) > 200 || !safeText(reason) || strings.Contains(reason, "://") {
+		panic("reason must be 1 to 200 characters, no markdown or links")
+	}
+	if index < 0 || index >= len(p.Snapshots[i].Disputes) {
+		panic("no such dispute")
+	}
+	p.Snapshots[i].Disputes[index].Dismissed = true
+	p.Snapshots[i].Disputes[index].DismissReason = reason
+	chain.Emit(EventDismissed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "index", strconv.Itoa(index))
+}
+
+func activeDisputes(s Snapshot) int {
+	n := 0
+	for _, d := range s.Disputes {
+		if !d.Dismissed {
+			n++
+		}
+	}
+	return n
 }
 
 // Revoke marks a snapshot as withdrawn. It stays visible, struck out. Admin only.
@@ -517,8 +557,7 @@ func mustProject(k string) *Project {
 	return v.(*Project)
 }
 
-// ownsNamespace reports whether addr owns the address namespace of path,
-// as in gno.land/r/<addr>/....
+// attestedOnce reports whether an attestor has published a snapshot of p.
 func attestedOnce(p *Project) bool {
 	for _, s := range p.Snapshots {
 		if !s.SelfReported {
@@ -549,6 +588,8 @@ func namespaceAddress(path string) address {
 	return ""
 }
 
+// ownsNamespace reports whether addr owns the address namespace of path,
+// as in gno.land/r/<addr>/....
 func ownsNamespace(addr address, path string) bool {
 	parts := strings.Split(path, "/")
 	return len(parts) >= 4 && parts[2] == addr.String()

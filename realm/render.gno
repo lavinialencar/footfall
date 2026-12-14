@@ -6,7 +6,7 @@ import (
 )
 
 // base is this realm's gnoweb path, for links.
-const base = "/r/" + string(Admin) + "/footfall/v4"
+const base = "/r/" + string(Admin) + "/footfall/v5"
 
 func backLink() string {
 	return "[Back to all realms](" + base + ")\n"
@@ -113,6 +113,9 @@ func renderProject(key string) string {
 	var b strings.Builder
 	b.WriteString("# " + shortPath(p.Path) + "\n\n")
 	b.WriteString("`" + p.Path + "` on **" + p.Network + "**, registered at block " + fmtInt(p.Height) + "\n\n")
+	if p.Hidden != "" {
+		b.WriteString("Hidden from the leaderboard by the admin: " + p.Hidden + "\n\n")
+	}
 	if p.Team != "" {
 		b.WriteString("Team declared on-chain by `" + p.TeamBy.String() + "`: " + strconv.Itoa(len(strings.Split(p.Team, ","))) + " wallet(s).\n\n")
 	} else if ns := namespaceAddress(p.Path); ns != "" {
@@ -164,12 +167,17 @@ func renderProject(key string) string {
 		}
 		b.WriteString("| " + date + " | " + fmtInt(h.FromHeight) + " to " + fmtInt(h.ToHeight) + " | " +
 			fmtInt(h.MAU) + " | " + fmtCount(h.OrganicMAU) + " | " + fmtRatio(h.RetentionW1) + " | " +
-			strconv.Itoa(len(h.Confirmed)) + " | " + strconv.Itoa(len(h.Disputes)) + " |\n")
+			strconv.Itoa(len(h.Confirmed)) + " | " + strconv.Itoa(activeDisputes(h)) + " |\n")
 	}
 	b.WriteString("\n")
 
 	for i := len(p.Snapshots) - 1; i >= 0; i-- {
 		for _, d := range p.Snapshots[i].Disputes {
+			if d.Dismissed {
+				b.WriteString("~~Disputed~~ (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + d.Reason +
+					". Dismissed by the admin: " + d.DismissReason + "\n\n")
+				continue
+			}
 			b.WriteString("**Disputed** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + d.Reason + "\n\n")
 		}
 	}
@@ -183,8 +191,8 @@ func renderProject(key string) string {
 	b.WriteString("    python3 collector/footfall.py verify " + p.Path + " --network " + p.Network +
 		" --to-height " + strconv.FormatInt(s.ToHeight, 10) + "\n\n")
 	b.WriteString("The collector recomputes the snapshot from the public indexer and compares every number and the hash. ")
-	b.WriteString("If it matches, co-sign it with `Confirm(\"" + p.Network + "\", \"" + p.Path + "\", " +
-		strconv.FormatInt(s.ToHeight, 10) + ", \"" + s.DataHash + "\")`. ")
+	b.WriteString("If it prints `MATCH`, it also prints a `Confirm` call with the hash it computed; signing it ")
+	b.WriteString("puts your statement on this page. A confirmation is a public, signed claim, not a proof. ")
 	b.WriteString("If it does not match, call `Dispute(\"" + p.Network + "\", \"" + p.Path + "\", " +
 		strconv.FormatInt(s.ToHeight, 10) + ", \"reason\")`.\n\n" + backLink())
 	return b.String()
@@ -213,8 +221,8 @@ func warnFlag(s Snapshot) string {
 	if warnings(s) != "" {
 		f += " ⚠"
 	}
-	if len(s.Disputes) > 0 {
-		f += " ⚑ " + strconv.Itoa(len(s.Disputes))
+	if n := activeDisputes(s); n > 0 {
+		f += " ⚑ " + strconv.Itoa(n)
 	}
 	if len(s.Confirmed) > 0 {
 		f += " ✓ " + strconv.Itoa(len(s.Confirmed))
@@ -246,13 +254,18 @@ func trend(p *Project) string {
 	return "="
 }
 
-// leaderboard splits the projects in two lists of up to 50 each: realms with
-// organic numbers, by organic monthly active users, and realms whose team is
-// unknown, by monthly active users. Not declaring a team never ranks a realm
-// above one that did. Registration is capped, so this stays small.
+// leaderboard splits the visible projects in three lists of up to 50 each:
+// attested realms with organic numbers, by organic monthly active users;
+// self-reported realms; and realms whose team is unknown, by monthly active
+// users. Not declaring a team never ranks a realm above one that did, and
+// self-reported numbers are never ranked against attested ones.
+// Registration is capped, so this stays small.
 func leaderboard() (measured, self, unknown []*Project) {
 	projects.Iterate("", "", func(_ string, v any) bool {
 		p := v.(*Project)
+		if p.Hidden != "" {
+			return false
+		}
 		if s, ok := latestOf(p); ok && s.SelfReported {
 			self = append(self, p)
 		} else if ok && s.OrganicMAU != NA {
@@ -346,7 +359,8 @@ func milestones(b *strings.Builder, p *Project, s Snapshot) {
 		users, mau, calls, basis = s.OrganicUsers, s.OrganicMAU, s.Calls*s.OrganicShare/1000, "organic only: team wallets and wallets they funded are left out"
 	}
 	b.WriteString("## Milestone check: Gnome Tavern Builder Retention Prize\n\n")
-	b.WriteString("Latest snapshot, " + basis + ". Unique addresses and calls are counted within the snapshot's range.\n\n")
+	b.WriteString("Latest snapshot, " + basis + ". Unique addresses and calls are counted within the snapshot's range; ")
+	b.WriteString("the prize counts transactions, and one transaction can carry several calls.\n\n")
 	b.WriteString("| Requirement | This realm | Month 3 | Month 6 |\n|---|---|---|---|\n")
 	onMain := "no"
 	if p.Network == "mainnet" {
@@ -357,7 +371,7 @@ func milestones(b *strings.Builder, p *Project, s Snapshot) {
 		b.WriteString("| " + name + " | " + fmtInt(v) + " | " + mark(v >= m3) + " " + fmtInt(m3) + " | " + mark(v >= m6) + " " + fmtInt(m6) + " |\n")
 	}
 	row("Unique addresses", users, 50, 100)
-	row("Transactions calling the realm directly", calls, 500, 1500)
+	row("Direct calls to the realm", calls, 500, 1500)
 	row("Monthly active addresses", mau, 20, 50)
 	b.WriteString("\n")
 }
