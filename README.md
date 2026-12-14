@@ -15,7 +15,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **30** (realm 16, example realm 3, collector 11) |
+| Tests | **32** (realm 18, example realm 3, collector 11) |
 | Dependencies | none: Gno realms plus one Python file using the standard library |
 
 ## The problem
@@ -50,7 +50,7 @@ A realm cannot read the transaction history of other realms, so the counting has
 
 1. **Every snapshot commits to its input.** `dataHash` is the SHA-256 of the exact list of calls (height, tx, message, caller, function), the team and the funded wallets. Same chain data, same hash.
 2. **Anyone can recompute it.** `footfall.py verify` reads the snapshot from the realm, rebuilds it from the public indexer and compares every field and the hash. [See it step by step.](docs/verify.md)
-3. **Objections live on-chain.** `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts.
+3. **Checks live on-chain, both ways.** Anyone who recomputes a snapshot and gets the same hash co-signs it with `Confirm`; the leaderboard shows ✓ and the count. Objections live on-chain too: `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts.
 4. **The team list is declared, in public.** The owner of an address namespace declares it with `SetTeam`, signed from that address; for named namespaces an attestor records it on the team's behalf, on-chain and visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%, and the realm is listed apart: not declaring a team never ranks a realm above one that did.
 
 ## Show your traction in your own realm
@@ -172,7 +172,7 @@ scripts/test.sh     runs every test and the Gno linter
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (16 tests), example realm (3), collector (11), plus gno lint
+scripts/test.sh   # realm (18 tests), example realm (3), collector (11), plus gno lint
 ```
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.

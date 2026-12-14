@@ -52,7 +52,8 @@ These are plain functions: no transaction, no fee.
 | `Register(network, path)` | an attestor; or, on Onyx, the owner of the realm's address namespace | adds a realm to the registry; a namespace owner can register up to 10 |
 | `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the namespace owner has declared it, only the owner can change it |
 | `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor | publishes a snapshot; ranges must move forward |
-| `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10 |
+| `Confirm(network, path, toHeight, dataHash)` | anyone but the attestor | co-signs a snapshot after recomputing the same hash; once per address, up to 20 |
+| `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
