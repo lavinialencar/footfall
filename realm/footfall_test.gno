@@ -328,3 +328,34 @@ func TestRegisterCap(cur realm, t *testing.T) {
 	}
 	uassert.AbortsContains(t, cur, "at most 10 realms", func() { register(cur, "gno.land/r/"+carol.String()+"/app10") })
 }
+
+func TestConfirm(cur realm, t *testing.T) {
+	app := path("confirm")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+	uassert.AbortsContains(t, cur, "cannot confirm its own", func() { Confirm(cross(cur), net, app, 10, hash) })
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	other := "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+	uassert.AbortsContains(t, cur, "hash does not match", func() { Confirm(cross(cur), net, app, 10, other) })
+	Confirm(cross(cur), net, app, 10, hash)
+	uassert.AbortsContains(t, cur, "already confirmed", func() { Confirm(cross(cur), net, app, 10, hash) })
+	uassert.True(t, strings.Contains(Render(net+":"+app), "| Independent confirmations | 1 |"))
+	uassert.True(t, strings.Contains(Render(""), "✓ 1"))
+	uassert.AbortsContains(t, cur, "no markdown or links", func() { Dispute(cross(cur), net, app, 10, "see https://x.y") })
+}
+
+func TestRevokedSnapshotCanBeReplaced(cur realm, t *testing.T) {
+	app := path("replace")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+	attest(cur, app, 11, 20, 8, 6)
+	Revoke(cross(cur), net, app, 20)
+	attest(cur, app, 11, 20, 9, 7) // the corrected snapshot for the same range
+	s, _ := Latest(net, app)
+	uassert.Equal(t, int64(20), s.ToHeight)
+	uassert.Equal(t, int64(7), s.MAU)
+	uassert.AbortsContains(t, cur, "must end after", func() { attest(cur, app, 11, 20, 9, 7) })
+}

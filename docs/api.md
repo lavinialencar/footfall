@@ -57,7 +57,7 @@ These are plain functions: no transaction, no fee.
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
 
-Every write emits an event (`Registered`, `TeamSet`, `Attested`, `Disputed`, `Revoked`, `AttestorSet`), so indexers and other tools can follow the registry without polling it.
+Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
 
 ## Pages
 

@@ -59,7 +59,7 @@ Weekly active is zero: nobody called `vinalize` in its last 7 days. Monthly acti
 
 Each wallet belongs to the week it first appeared in the range. Week-1 retention is the share of a cohort that called again in the following week, averaged across cohorts and weighted by their size.
 
-The cohort of the range's **first week** is left out, because it also holds wallets that were active before the range began; they are not new users. A realm needs two full new cohorts before retention means anything, so before that it prints n/a.
+The cohort of the range's **first week** is left out, because it also holds wallets that were active before the range began; they are not new users. Retention prints n/a until at least one cohort of new wallets has a complete following week to be measured against.
 
 ## 6. Commit to the input
 

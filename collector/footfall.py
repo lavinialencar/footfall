@@ -495,7 +495,7 @@ def collect(realm, net, start=None, end=None, days=35, extra_team=(), no_funded=
             steps=(), footfall_pkg=FOOTFALL_PKG, use_chain_team=True, log=None, strict=False):
     """Everything a snapshot needs: range, calls, team, metrics and the input hash."""
     idx = Indexer(NETWORKS[net]["indexer"])
-    end = end or idx.latest_height()
+    end = end or idx.latest_height() - 300  # leave room for the indexer to catch up
     t_end = idx.block_time(end)
     if t_end is None:
         raise SystemExit(f"block {end} not found on the indexer")

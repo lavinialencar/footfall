@@ -146,7 +146,7 @@ def hero():
     cx, cy, cw, ch = 72, 420, 1136, 236
     b += f'<rect x="{cx}" y="{cy}" width="{cw}" height="{ch}" rx="14" fill="none" stroke="{LINE}"/>'
     b += t(cx + 32, cy + 46, esc(realm.replace("gno.land", "")), 22, TEXT, 600)
-    b += t(cx + 32, cy + 74, "Gno.land mainnet, 35-day windows, last 4 weeks", 16, MUTED)
+    b += t(cx + 32, cy + 74, "Gno.land mainnet, 35-day windows, last 3 weeks", 16, MUTED)
     b += t(cx + 32, cy + 142, f"+{dc}%", 46, CALLS) + t(cx + 162, cy + 142, "calls", 20, CALLS)
     b += t(cx + 32, cy + 200, f"−{abs(dp)}%", 46, PEOPLE) + t(cx + 162, cy + 200, "monthly active wallets", 20, PEOPLE)
 
@@ -175,15 +175,15 @@ def hero():
         x, y = pts[-1]
         b += t(x + 18, y + 6, label, 17, color)
     save("hero.svg", svg(W, H, b, "Footfall: explorers count calls, Footfall counts people. "
-                         f"On {realm}, calls grew {dc}% in four weeks while monthly active wallets fell {abs(dp)}%."))
+                         f"On {realm}, calls grew {dc}% in three weeks while monthly active wallets fell {abs(dp)}%."))
 
 
 def compare():
     rows = [
         ("mainnet", "gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/bubblerumble6", "bubblerumble6"),
         ("mainnet", "gno.land/r/gnoswap/order/dca", "gnoswap/order/dca"),
-        ("onyx", "gno.land/r/g15m4r7j2udel0ayxnvg77e5gesqjvqs4rna8plc/vinalize", "vinalize"),
-        ("onyx", "gno.land/r/g1pz0jmxzathsvfgkykscuugcz3vjq7xg5s9p7rw/foulbrew", "foulbrew"),
+        ("onyx", "gno.land/r/g15m4r7j2udel0ayxnvg77e5gesqjvqs4rna8plc/vinalize", "A prediction market"),
+        ("onyx", "gno.land/r/g1pz0jmxzathsvfgkykscuugcz3vjq7xg5s9p7rw/foulbrew", "A party game"),
     ]
     W = 1280
     b = t(72, 96, "Same chain data, two readings", 44, TEXT, 600)
@@ -306,7 +306,7 @@ def pulse():
             ("gnoswap/position", "gno.land/r/gnoswap/position"), ("gnoswap/staker", "gno.land/r/gnoswap/staker"),
             ("gnoswap/launchpad", "gno.land/r/gnoswap/launchpad")]
     W = 1280
-    b = t(72, 96, "Mainnet, four weeks: fewer people on every busy realm", 44, TEXT, 600)
+    b = t(72, 96, "Mainnet, three weeks: fewer people on every busy realm", 44, TEXT, 600)
     p, h = para(72, 146, "Monthly active wallets fell on all seven. Calls went their own way: up 58% on gov/staker, "
                 "down 40% on staker. Ranking realms by calls alone would have hidden the trend.", 22)
     b += p
@@ -343,7 +343,7 @@ def pulse():
     first = load("mainnet", rows[0][1])
     b += t(72, yb + 44, f"35-day windows ending {nice_date(first[0]['args'][4])} and {nice_date(first[-1]['args'][4])}, "
            "Gno.land mainnet. Direct calls (MsgCall) only.", 19, MUTED)
-    save("pulse.svg", svg(W, yb + 84, b, "Monthly active wallets versus calls on seven busy mainnet realms over four weeks"))
+    save("pulse.svg", svg(W, yb + 84, b, "Monthly active wallets versus calls on seven busy mainnet realms over three weeks"))
 
 
 if __name__ == "__main__":

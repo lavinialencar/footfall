@@ -1,4 +1,4 @@
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in four weeks while monthly active wallets fell 21%." width="100%"></a>
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in three weeks while monthly active wallets fell 21%." width="100%"></a>
 
 <p>
 <a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
@@ -22,15 +22,15 @@ It works on **any realm, on testnet or mainnet, with no change to its code and w
 
 Everyone who decides about a Gno.land project (grant committees, hackathon judges, investors, the builders themselves) looks at the same number: **transactions**. It is the easiest number to read on an explorer and the easiest one to inflate. One wallet calling a function in a loop looks exactly like a thousand people using a product.
 
-<img src="docs/assets/compare.svg" alt="Calls versus wallets: bubblerumble6 has 6,099 calls from 28 wallets; gnoswap/order/dca has 2,932 calls from 4 wallets; vinalize has 21 wallets and 0 organic, all of them the owner or wallets it funded; foulbrew has 20 wallets and 4 organic." width="100%">
+<img src="docs/assets/compare.svg" alt="Calls versus wallets: bubblerumble6 has 6,099 calls from 28 wallets; gnoswap/order/dca has 2,932 calls from 4 wallets; an Onyx prediction market has 21 wallets and 0 organic, all of them the owner or wallets it funded; an Onyx party game has 20 wallets and 4 organic." width="100%">
 
-**How to read it.** `gnoswap/order/dca` looks like one of the busiest realms on mainnet: 2,932 calls. Four wallets made them. On Onyx, every one of the 21 wallets that used `vinalize` is either its owner or a wallet the owner had sent coins to, so its organic count is zero. None of this is visible on an explorer, and all of it is public chain data.
+**How to read it.** `gnoswap/order/dca` looks like one of the busiest realms on mainnet: 2,932 calls. Four wallets made them. On Onyx, every one of the 21 wallets that used a prediction-market realm is either its owner or a wallet the owner had sent coins to, so its organic count is zero. On a testnet that is normal, since owners fund their testers; on mainnet it is the difference between users and a demo. None of this is visible on an explorer, and all of it is public chain data.
 
 ## What it shows over time
 
-<img src="docs/assets/pulse.svg" alt="Seven busy mainnet realms over four weeks: monthly active wallets fell on all of them, from 21% to 51%, while calls rose on some and fell on others." width="100%">
+<img src="docs/assets/pulse.svg" alt="Seven busy mainnet realms over three weeks: monthly active wallets fell on all of them, from 21% to 51%, while calls rose on some and fell on others." width="100%">
 
-Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad lost half of its monthly active wallets in four weeks**, and `gov/staker` gained 58% more calls while losing 21% of the people making them.
+Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad lost half of its monthly active wallets in three weeks**, and `gov/staker` gained 58% more calls while losing 21% of the people making them.
 
 ## How it works
 
@@ -97,7 +97,7 @@ python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --
 | Wallets | distinct callers in the range (35 days by default) |
 | Daily, weekly, monthly active | distinct callers in the last 1, 7 and 30 days of the range |
 | Organic | callers that are not team wallets and did not receive coins from one. **n/a** when no team is known |
-| Week-1 retention | of the wallets first seen in a week, the share that called again the next week, weighted by cohort size. **n/a** until two full cohorts exist |
+| Week-1 retention | of the wallets first seen in a week, the share that called again the next week, weighted by cohort size. **n/a** until a cohort of new wallets has a complete following week |
 | Busiest wallet | share of all calls made by the single busiest wallet; flagged at 50% or more |
 
 The full method, with a worked example from real data, is in [docs/method.md](docs/method.md).

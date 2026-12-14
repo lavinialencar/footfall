@@ -47,13 +47,14 @@ func renderHome() string {
 	b.WriteString("Organic numbers need a declared team, so these are ranked by all monthly active users. ")
 	b.WriteString("The owner can fix that with one `SetTeam` call.\n\n")
 	table(&b, unknown, "None.")
-	b.WriteString("⚠ = a warning on the realm's page. ⚑ = disputed snapshot.\n\n")
+	b.WriteString("Flags: ⚠ a warning on the realm's page, ⚑ disputes, ✓ independent confirmations of the latest snapshot.\n\n")
 
 	b.WriteString("## Use it\n\n")
 	b.WriteString("1. **Register your realm:** `Register(\"" + HomeNetwork + "\", \"gno.land/r/<your address>/app\")`, from the address that owns the namespace.\n")
 	b.WriteString("2. **Declare your team:** `SetTeam(network, path, \"g1...,g1...\")`. Their calls, and calls from wallets they funded, stop counting as organic.\n")
-	b.WriteString("3. **Get measured:** the collector attests a snapshot each week.\n")
-	b.WriteString("4. **Show it:** in your own realm, `footfall.Badge(\"gno.land/r/you/app\")` returns a live line like:\n\n")
+	b.WriteString("3. **Get measured:** an attestor runs the open-source collector and publishes the snapshot.\n")
+	b.WriteString("4. **Check it:** anyone can recompute a snapshot with `footfall.py verify`, then `Confirm` it on-chain or `Dispute` it.\n")
+	b.WriteString("5. **Show it:** in your own realm, `footfall.Badge(\"gno.land/r/you/app\")` returns a live line like:\n\n")
 	if ex := example(measured, unknown); ex != "" {
 		b.WriteString("> " + ex + "\n\n")
 	}
@@ -66,18 +67,18 @@ func table(b *strings.Builder, rows []*Project, empty string) {
 		b.WriteString(empty + "\n\n")
 		return
 	}
-	b.WriteString("| Realm | Network | Monthly active | Organic | Trend | Week-1 retention | Busiest wallet | As of |\n")
-	b.WriteString("|---|---|---|---|---|---|---|---|\n")
+	b.WriteString("| Realm | Network | Monthly active | Organic | Trend | Week-1 retention | Busiest wallet | Flags | As of |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|\n")
 	for _, p := range rows {
 		link := "[" + shortPath(p.Path) + "](" + base + ":" + p.Key() + ")"
 		s, ok := latestOf(p)
 		if !ok {
-			b.WriteString("| " + link + " | " + p.Network + " | waiting for a snapshot | | | | | |\n")
+			b.WriteString("| " + link + " | " + p.Network + " | waiting for a snapshot | | | | | | |\n")
 			continue
 		}
 		b.WriteString("| " + link + " | " + p.Network + " | " + fmtInt(s.MAU) + " | " + fmtCount(s.OrganicMAU) +
 			" | " + trend(p) + " | " + fmtRatio(s.RetentionW1) + " | " + fmtPermille(s.Top1Share) +
-			warnFlag(s) + " | " + s.Date + " |\n")
+			" |" + warnFlag(s) + " | " + s.Date + " |\n")
 	}
 	b.WriteString("\n")
 }
@@ -97,6 +98,9 @@ func example(measured, unknown []*Project) string {
 func renderProject(key string) string {
 	v := projects.Get(key)
 	if v == nil {
+		if !safeText(key) || len(key) > 220 {
+			key = "this key"
+		}
 		return "# Footfall\n\n`" + key + "` is not registered. Keys look like `onyx:gno.land/r/ns/name`.\n\n" + backLink()
 	}
 	p := v.(*Project)
@@ -126,7 +130,8 @@ func renderProject(key string) string {
 	b.WriteString("| Organic share of calls | " + fmtRatio(s.OrganicShare) + " |\n")
 	b.WriteString("| Week-1 retention | " + fmtRatio(s.RetentionW1) + " |\n")
 	b.WriteString("| Busiest wallet's share of calls | " + fmtPermille(s.Top1Share) + " |\n")
-	b.WriteString("| Trend (monthly active vs previous snapshot) | " + trend(p) + " |\n\n")
+	b.WriteString("| Trend (monthly active vs previous snapshot) | " + trend(p) + " |\n")
+	b.WriteString("| Independent confirmations | " + strconv.Itoa(len(s.Confirmed)) + " |\n\n")
 
 	if w := warnings(s); w != "" {
 		b.WriteString(w + "\n")
@@ -143,7 +148,7 @@ func renderProject(key string) string {
 		b.WriteString("\n")
 	}
 
-	b.WriteString("## History\n\n| Date | Blocks | Monthly active | Organic | Week-1 retention | Disputes |\n|---|---|---|---|---|---|\n")
+	b.WriteString("## History\n\n| Date | Blocks | Monthly active | Organic | Week-1 retention | Confirmed | Disputes |\n|---|---|---|---|---|---|---|\n")
 	for i := len(p.Snapshots) - 1; i >= 0; i-- {
 		h := p.Snapshots[i]
 		date := h.Date
@@ -152,7 +157,7 @@ func renderProject(key string) string {
 		}
 		b.WriteString("| " + date + " | " + fmtInt(h.FromHeight) + " to " + fmtInt(h.ToHeight) + " | " +
 			fmtInt(h.MAU) + " | " + fmtCount(h.OrganicMAU) + " | " + fmtRatio(h.RetentionW1) + " | " +
-			strconv.Itoa(len(h.Disputes)) + " |\n")
+			strconv.Itoa(len(h.Confirmed)) + " | " + strconv.Itoa(len(h.Disputes)) + " |\n")
 	}
 	b.WriteString("\n")
 
@@ -167,6 +172,8 @@ func renderProject(key string) string {
 	b.WriteString("    python3 collector/footfall.py verify " + p.Path + " --network " + p.Network +
 		" --to-height " + strconv.FormatInt(s.ToHeight, 10) + "\n\n")
 	b.WriteString("The collector recomputes the snapshot from the public indexer and compares every number and the hash. ")
+	b.WriteString("If it matches, co-sign it with `Confirm(\"" + p.Network + "\", \"" + p.Path + "\", " +
+		strconv.FormatInt(s.ToHeight, 10) + ", \"" + s.DataHash + "\")`. ")
 	b.WriteString("If it does not match, call `Dispute(\"" + p.Network + "\", \"" + p.Path + "\", " +
 		strconv.FormatInt(s.ToHeight, 10) + ", \"reason\")`.\n\n" + backLink())
 	return b.String()
@@ -197,6 +204,9 @@ func warnFlag(s Snapshot) string {
 	}
 	if len(s.Disputes) > 0 {
 		f += " ⚑ " + strconv.Itoa(len(s.Disputes))
+	}
+	if len(s.Confirmed) > 0 {
+		f += " ✓ " + strconv.Itoa(len(s.Confirmed))
 	}
 	return f
 }

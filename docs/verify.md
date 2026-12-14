@@ -66,4 +66,4 @@ The reason is plain text, up to 200 characters. Anyone can dispute; a snapshot h
 ## Why a correct snapshot can still differ
 
 1. **The team changed.** `verify` uses the team declared today. The snapshot's method string ends with the team size and the first characters of its hash (`team=1:c84d9fa9cb9a`); if those differ from today's, the organic numbers will too, and that is expected.
-2. **The indexer is behind.** A snapshot ending in the last few minutes may not be fully indexed yet. Snapshots are taken a few hundred blocks behind the tip for this reason.
+2. **The indexer is behind.** A snapshot ending in the last few minutes may not be fully indexed yet. For this reason the collector ends a snapshot 300 blocks behind the tip unless `--to-height` says otherwise.

@@ -36,6 +36,7 @@ const NA = -1
 const (
 	maxTeam     = 20
 	maxDisputes = 10
+	maxConfirms = 20
 	maxProjects = 500
 	maxPerOwner = 10 // realms a namespace owner can register without an attestor
 )
@@ -47,6 +48,7 @@ const (
 	EventTeamSet     = "FootfallTeamSet"
 	EventDisputed    = "FootfallDisputed"
 	EventRevoked     = "FootfallRevoked"
+	EventConfirmed   = "FootfallConfirmed"
 )
 
 // Objection is a public dispute filed against a snapshot.
@@ -77,6 +79,7 @@ type Snapshot struct {
 	Attestor     address
 	Revoked      bool
 	Disputes     []Objection
+	Confirmed    []address // wallets that recomputed it and got the same hash
 }
 
 // Project is a registered realm on a network, with its team and history.
@@ -189,7 +192,8 @@ func Attest(
 	if network == HomeNetwork && toHeight > runtime.ChainHeight() {
 		panic("block range ends in the future")
 	}
-	if n := len(p.Snapshots); n > 0 && toHeight <= p.Snapshots[n-1].ToHeight {
+	// a revoked snapshot does not block its corrected replacement
+	if last, ok := latestOf(p); ok && toHeight <= last.ToHeight {
 		panic("snapshot must end after the previous one")
 	}
 	if !validDate(date) {
@@ -267,8 +271,8 @@ func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
 	reason = strings.TrimSpace(reason)
-	if reason == "" || len(reason) > 200 || !safeText(reason) {
-		panic("reason must be 1 to 200 characters, no markdown")
+	if reason == "" || len(reason) > 200 || !safeText(reason) || strings.Contains(reason, "://") {
+		panic("reason must be 1 to 200 characters, no markdown or links")
 	}
 	i := snapshotIndex(p, toHeight)
 	if len(p.Snapshots[i].Disputes) >= maxDisputes {
@@ -283,6 +287,35 @@ func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 		By: caller, Height: runtime.ChainHeight(), Reason: reason,
 	})
 	chain.Emit(EventDisputed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
+}
+
+// Confirm records that the caller recomputed the snapshot that ends at
+// toHeight (footfall.py verify) and got the same input hash. Anyone but the
+// attestor can confirm, once per snapshot; the page shows how many did.
+func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
+	caller := cur.Previous().Address()
+	p := mustProject(network + ":" + path)
+	i := snapshotIndex(p, toHeight)
+	s := &p.Snapshots[i]
+	if s.Revoked {
+		panic("this snapshot was revoked")
+	}
+	if dataHash != s.DataHash {
+		panic("hash does not match this snapshot: file a Dispute instead")
+	}
+	if caller == s.Attestor {
+		panic("the attestor cannot confirm its own snapshot")
+	}
+	if len(s.Confirmed) >= maxConfirms {
+		panic("this snapshot has enough confirmations")
+	}
+	for _, a := range s.Confirmed {
+		if a == caller {
+			panic("already confirmed by this address")
+		}
+	}
+	s.Confirmed = append(s.Confirmed, caller)
+	chain.Emit(EventConfirmed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
 }
 
 // Revoke marks a snapshot as withdrawn. It stays visible, struck out. Admin only.

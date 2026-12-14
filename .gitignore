@@ -1,3 +1,5 @@
 __pycache__/
 *.json
+!docs/data/*.json
+!docs/assets/fonts/widths.json
 .DS_Store
