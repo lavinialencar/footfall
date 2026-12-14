@@ -1,0 +1,54 @@
+# Verify a snapshot yourself
+
+[Back to the README](../README.md)
+
+You do not need an account, a key or any trust in whoever published a number. You need Python 3.9 or newer and one minute.
+
+## 1. Pick a snapshot
+
+Open a realm's page in the [registry](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2) and scroll to **Verify**. It shows the hash, the method and the exact command, for example:
+
+```bash
+python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
+```
+
+`--to-height` picks the snapshot: the one whose range ends at that block.
+
+## 2. Run it
+
+```bash
+git clone https://github.com/lavinialencar/footfall && cd footfall
+python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
+```
+
+What happens, in order:
+
+1. It reads the stored snapshot from the realm with a read-only query (`SnapshotLine`), so nothing is signed or paid.
+2. It reads the team declared for that realm, from the same realm.
+3. It fetches every call in the same block range from the public indexer, traces funding the same way, and computes every metric and the SHA-256 of the input.
+4. It compares each field and prints the result.
+
+## 3. Read the result
+
+VERIFY_OUTPUT
+
+`MATCH` means the published numbers are exactly what the public chain data gives. Any `DIFF` line shows the field, the stored value and the recomputed one.
+
+## 4. If it does not match
+
+Put the objection on-chain, where everyone who opens the realm's page will see it:
+
+```bash
+gnokey maketx call -pkgpath gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2 \
+  -func Dispute -args onyx -args gno.land/r/gnoland/wugnot -args 1861186 \
+  -args "users: stored 53, recomputed 52" \
+  -gas-fee 100000ugnot -gas-wanted 10000000 -broadcast \
+  -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 yourkey
+```
+
+The reason is plain text, up to 200 characters. Anyone can dispute; a snapshot holds up to 10 objections. The admin can then `Revoke` it: it stays on the page, struck out, and stops counting on the leaderboard.
+
+## Why a correct snapshot can still differ
+
+1. **The team changed.** `verify` uses the team declared today. The snapshot's method string ends with the team size and the first characters of its hash (`team=1:c84d9fa9cb9a`); if those differ from today's, the organic numbers will too, and that is expected.
+2. **The indexer is behind.** A snapshot ending in the last few minutes may not be fully indexed yet. Snapshots are taken a few hundred blocks behind the tip for this reason.

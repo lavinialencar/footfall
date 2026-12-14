@@ -68,7 +68,7 @@ func renderHome() string {
 	if ex := example(); ex != "" {
 		b.WriteString("> " + ex + "\n\n")
 	}
-	b.WriteString("Read API: `Latest`, `History`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `SnapshotLine`.\n")
+	b.WriteString("Read API: `Latest`, `History`, `MAUs`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `SnapshotLine`.\n")
 	return b.String()
 }
 
@@ -91,7 +91,7 @@ func renderProject(key string) string {
 	p := v.(*Project)
 	var b strings.Builder
 	b.WriteString("# " + shortPath(p.Path) + "\n\n")
-	b.WriteString("`" + p.Path + "` on **" + p.Network + "** · registered at block " + fmtInt(p.Height) + "\n\n")
+	b.WriteString("`" + p.Path + "` on **" + p.Network + "**, registered at block " + fmtInt(p.Height) + "\n\n")
 	if p.Team != "" {
 		b.WriteString("Team declared on-chain by `" + p.TeamBy.String() + "`: " + strconv.Itoa(len(strings.Split(p.Team, ","))) + " wallet(s).\n\n")
 	} else {

@@ -211,7 +211,7 @@ func TestRenderAndBadge(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, hash))
 
 	uassert.True(t, strings.Contains(Render("onyx:gno.land/r/x/unknown"), "is not registered"))
-	uassert.Equal(t, "Footfall: **30** monthly active (**29** organic), **1,000** calls, **42.0%** come back · 2026-12-15, blocks 11 to 20", Badge(app))
+	uassert.Equal(t, "Footfall: **30** monthly active (**29** organic), **1,000** calls, **42.0%** come back, as of 2026-12-15, blocks 11 to 20", Badge(app))
 	uassert.Equal(t, "Footfall: no data yet", Badge("gno.land/r/x/unknown"))
 }
 

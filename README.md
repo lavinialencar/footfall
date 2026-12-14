@@ -1,90 +1,59 @@
-# Footfall
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in four weeks while monthly active wallets fell 21%." width="100%"></a>
 
-**Product analytics for Gno.land realms, published on-chain and verifiable.**
+<p>
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"><img src="docs/assets/btn-registry.svg" alt="Open the live registry" height="44"></a>&nbsp;
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/showcase"><img src="docs/assets/btn-showcase.svg" alt="See the badge in a realm" height="44"></a>&nbsp;
+<a href="docs/verify.md"><img src="docs/assets/btn-verify.svg" alt="Verify a number" height="44"></a>&nbsp;
+<a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Read the method" height="44"></a>
+</p>
 
-An explorer tells you how busy a realm is. Footfall tells you whether its users are real.
+**Footfall is product analytics for Gno.land realms.** It reads every call a realm ever received, counts the people behind them, checks whether they come back, and separates real users from the team's own wallets. The result is published on-chain, where any realm can display it and anyone can recompute it.
 
-| | GnoScan (explorer) | Footfall |
-|---|---|---|
-| Calls per realm | yes | yes |
-| Unique callers, weekly and monthly active | | yes |
-| Do users come back? (weekly cohort retention) | | yes |
-| Which functions, in which order? (functions, funnels) | | yes |
-| How much is the team's own wallets, or wallets it funded? | | yes, team declared on-chain by the owner |
-| Is one wallet or a bot carrying the numbers? | | yes, flagged |
-| Can another realm show it? | | yes, one import: `footfall.Badge(path)` |
-| Can anyone check the numbers? | | yes: input hash on-chain, `verify` recomputes it, `Dispute` if not |
+It works on **any realm, on testnet or mainnet, with no change to its code and with its full history.**
 
-Works on **any realm, on testnet or mainnet, with no change to its code and with its full history**, including realms that launched months ago.
+| Live now | |
+|---|---|
+| Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
+| Weekly snapshots | **77**, each one with a SHA-256 of its input |
+| Tests | **25** (realm 11, showcase 3, collector 11) |
+| Dependencies | none: Gno realms plus one Python file using the standard library |
 
-**Live on Onyx:** [Footfall registry](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2) · [Showcase realm that embeds it](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/showcase)
+## The problem
 
-## What it found
+Everyone who decides about a Gno.land project (grant committees, hackathon judges, investors, the builders themselves) looks at the same number: **transactions**. It is the easiest number to read on an explorer and the easiest one to inflate. One wallet calling a function in a loop looks exactly like a thousand people using a product.
 
-REAL_NUMBERS
+<img src="docs/assets/compare.svg" alt="Calls versus wallets: bubblerumble6 has 6,099 calls from 28 wallets; gnoswap/order/dca has 2,932 calls from 4 wallets; vinalize has 21 wallets and 0 organic, all of them the owner or wallets it funded; foulbrew has 20 wallets and 4 organic." width="100%">
+
+**How to read it.** `gnoswap/order/dca` looks like one of the busiest realms on mainnet: 2,932 calls. Four wallets made them. On Onyx, every one of the 21 wallets that used `vinalize` is either its owner or a wallet the owner had sent coins to, so its organic count is zero. None of this is visible on an explorer, and all of it is public chain data.
+
+## What it shows over time
+
+<img src="docs/assets/pulse.svg" alt="Seven busy mainnet realms over four weeks: monthly active wallets fell on all of them, from 21% to 51%, while calls rose on some and fell on others." width="100%">
+
+A single snapshot is a number. A weekly series is a story: **the GnoSwap launchpad lost half of its monthly active wallets in four weeks**, and `gov/staker` gained 58% more calls while losing 21% of the people making them. That is the difference between a realm that is growing and a realm that is being used harder by fewer people.
 
 ## How it works
 
-```
- public tx-indexer (GraphQL)        collector (Python, stdlib)              Footfall realm (Onyx)
- every MsgCall to the realm   -->   calls, users, DAU/WAU/MAU,         -->  Register(network, path)
- bank sends from team wallets       cohorts, functions, funnel,             SetTeam(network, path, wallets)   <- the realm owner
- team declared on-chain  <------    organic share, warnings,                Attest(..., method, dataHash)     <- the attestor
-                                    SHA-256 of the exact input              Dispute(..., toHeight, reason)    <- anyone
-                                                                            Latest / History / MAUs / Badge   <- other realms
-                                                                            Render: leaderboard + one page per realm
-```
+<img src="docs/assets/pipeline.svg" alt="Four steps: read every call from the public indexer, count in the collector, publish the snapshot and its hash to the Footfall realm, use it from any realm or re-check it with verify." width="100%">
 
 | Part | What it is | Where |
 |---|---|---|
-| Realm | Registry, snapshots, disputes, read API for other realms, gnoweb pages | [`realm/`](realm/) |
-| Showcase | A second realm that imports Footfall and renders live badges and trend lines | [`showcase/`](showcase/) |
-| Collector | `report`, `attest` and `verify`, standard library only | [`collector/footfall.py`](collector/footfall.py) |
+| **Realm** | Registry, weekly snapshots, team declarations, disputes, read API for other realms, gnoweb pages | [`realm/`](realm/) |
+| **Showcase** | A second realm that imports Footfall and renders live badges and trend lines: proof that the API composes | [`showcase/`](showcase/) |
+| **Collector** | `report`, `attest` and `verify` in one Python file, standard library only | [`collector/footfall.py`](collector/footfall.py) |
 
-### Trust model, stated plainly
+## Why you can trust a number you did not compute
 
-A realm cannot read the transaction history of other realms, so the counting happens off-chain and the result is attested on-chain. Footfall makes that attestation checkable instead of asking you to trust it:
+<img src="docs/assets/trust.svg" alt="Four steps: commit a hash of the input, recompute it with verify, dispute on-chain if it does not match, revoke and strike out a bad snapshot." width="100%">
+
+A realm cannot read the transaction history of other realms, so the counting has to happen off-chain. Footfall does not ask you to trust whoever ran it:
 
 1. **Every snapshot commits to its input.** `dataHash` is the SHA-256 of the exact list of calls (height, tx, message, caller, function), the team and the funded wallets. Same chain data, same hash.
-2. **Anyone can recompute.** `footfall.py verify <realm> --to-height N` reads the snapshot from the realm, rebuilds it from the public indexer, and compares every number and the hash. It prints `MATCH` or the fields that differ.
-3. **Anyone can object, on-chain.** `Dispute(network, path, toHeight, reason)` puts the objection on the realm's page, next to the snapshot. The admin can `Revoke` a bad snapshot; it stays visible, struck out.
-4. **The team list is not the attestor's opinion.** The realm owner declares it with `SetTeam`, signed from the namespace address, and the collector reads it from the chain. For `gno.land/r/<address>/...` realms the namespace owner is always counted as team. When no team is known, organic numbers show **n/a** instead of a misleading 100%.
-5. **Registering is not spam-able.** Only attestors and namespace owners can register, and the registry is capped.
+2. **Anyone can recompute it.** `footfall.py verify` reads the snapshot from the realm, rebuilds it from the public indexer and compares every field and the hash. [See it step by step.](docs/verify.md)
+3. **Objections live on-chain.** `Dispute` puts the objection on the realm's page, next to the snapshot. A revoked snapshot stays visible, struck out, and no longer counts on the leaderboard.
+4. **The team list is declared, in public.** The owner of an address namespace declares it with `SetTeam`, signed from that address; for named namespaces an attestor records it on the team's behalf, on-chain and visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%.
 
-## Try it
-
-### Collector
-
-```bash
-python3 collector/footfall.py report gno.land/r/gnoswap/router --network mainnet
-python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height <block>
-python3 collector/footfall.py attest gno.land/r/you/app --key yourkey   # prints the gnokey call
-```
-
-| Flag | What it does |
-|---|---|
-| `--network onyx\|mainnet` | which chain to read |
-| `--days N` or `--from-height / --to-height` | the block range (found by binary search on block time) |
-| `--team g1a,g1b` | extra team wallets, on top of the ones declared on-chain |
-| `--steps Register,Deposit,Swap` | ordered funnel: how many users reach each step |
-| `--json file` / `--md file` | save the snapshot and the report |
-
-### Realm
-
-```bash
-# register your realm (from the address that owns the namespace)
-gnokey maketx call -pkgpath gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2 -func Register \
-  -args onyx -args "gno.land/r/<your address>/app" -gas-fee 100000ugnot -gas-wanted 10000000 \
-  -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 yourkey
-
-# declare your team wallets
-gnokey maketx call -pkgpath gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2 -func SetTeam \
-  -args onyx -args "gno.land/r/<your address>/app" -args "g1team1...,g1team2..." \
-  -gas-fee 100000ugnot -gas-wanted 10000000 -broadcast -chainid onyx-1 \
-  -remote https://rpc.onyx.testnets.gno.land:443 yourkey
-```
-
-### Show your traction in your own realm
+## Show your traction in your own realm
 
 ```go
 import "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v2"
@@ -94,31 +63,111 @@ func Render(_ string) string {
 }
 ```
 
-| Read API | Returns |
-|---|---|
-| `Badge(path)`, `BadgeOn(network, path)` | one Markdown line with the latest numbers |
-| `Latest(network, path) (Snapshot, bool)` | newest snapshot that is not revoked |
-| `History(network, path, n)`, `MAUs(network, path, n)` | up to n newest snapshots, or just their monthly active users |
-| `Team(network, path)`, `IsRegistered(network, path)`, `Count()` | registry info |
-| `SnapshotLine(network, path, toHeight)` | a snapshot as one line, for `verify` |
+renders a live line such as:
 
-## Metric definitions
+> Footfall: **53** monthly active, **297** calls, **16.1%** come back, as of 2026-12-14, blocks 1,017,567 to 1,861,186
+
+The [showcase realm](showcase/showcase.gno) does exactly this for three realms, plus a trend line from `MAUs()`. Every read function is listed in [the API reference](docs/api.md).
+
+## Try it in one minute
+
+```bash
+git clone https://github.com/lavinialencar/footfall && cd footfall
+
+# any realm, any network: a full report in the terminal
+python3 collector/footfall.py report gno.land/r/gnoswap/router --network mainnet
+
+# re-check a number that is already on-chain
+python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
+```
+
+| Flag | What it does |
+|---|---|
+| `--network onyx` or `mainnet` | which chain to read |
+| `--days 35`, or `--from-height` and `--to-height` | the range; heights are found by binary search on block time |
+| `--team g1a,g1b` | extra team wallets, on top of the ones declared on-chain |
+| `--steps Register,Deposit,Swap` | an ordered funnel: how many users reach each step |
+| `--json file`, `--md file` | save the snapshot and the report |
+
+## What each number means
 
 | Metric | Definition |
 |---|---|
-| Calls | successful `MsgCall` messages whose `pkg_path` is the realm (one transaction can hold several) |
-| Unique callers | distinct `caller` addresses in the range (35 days by default) |
-| DAU / WAU / MAU | distinct callers in the last 1 / 7 / 30 days of the range |
-| Organic | callers that are not team wallets and did not receive coins from one (bank sends, one hop). **n/a** when no team is known |
-| Week-1 retention | of users first seen in a week, the share that called again the next week, weighted by cohort size. The oldest cohort is left out because it also holds users active before the range. **n/a** until there are two full cohorts |
-| Busiest wallet | share of calls made by the single busiest wallet |
+| Calls | successful `MsgCall` messages to the realm in the range (one transaction can hold several) |
+| Wallets | distinct callers in the range (35 days by default) |
+| Daily, weekly, monthly active | distinct callers in the last 1, 7 and 30 days of the range |
+| Organic | callers that are not team wallets and did not receive coins from one. **n/a** when no team is known |
+| Week-1 retention | of the wallets first seen in a week, the share that called again the next week, weighted by cohort size. **n/a** until two full cohorts exist |
+| Busiest wallet | share of all calls made by the single busiest wallet; flagged at 50% or more |
 
-**Known limits.**
-1. Direct calls only: `MsgRun` scripts and realm-to-realm calls do not show up as `MsgCall` to the realm, so realms used mostly through other realms are undercounted.
-2. Funding detection is one hop of bank sends; coins moved through a realm or a second wallet are not traced.
-3. Footfall counts addresses, as the chain does: session keys can make one person look like several callers.
-4. Block times are interpolated from headers sampled every 20,000 blocks.
-5. `verify` uses the team declared today. If the owner changes it with `SetTeam`, older snapshots can show a different organic count; the team size and a hash of the list are kept in each snapshot's method string, so the change is visible.
+The full method, with a worked example from real data, is in [docs/method.md](docs/method.md).
+
+## Questions a careful reader asks
+
+<details>
+<summary><b>Why not count on-chain, inside the realm?</b></summary>
+
+A Gno realm can only see calls made to itself, from the moment it starts counting. It cannot read the history of another realm, and a realm that counted its own users would have to change its code and would start from zero. Footfall reads the public indexer instead, so it covers any realm, including ones deployed months ago, without touching them. What goes on-chain is the result, the block range and a hash of the input, which is what makes the off-chain part checkable.
+</details>
+
+<details>
+<summary><b>What stops the attestor from publishing made-up numbers?</b></summary>
+
+Three things. The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` lets anyone recompute it with one command and no account. `Dispute` records an objection on-chain, on the realm's own page, where judges and users will see it. Adding attestors is one admin call (`SetAttestor`), so a second, independent attestor can publish its own series next to the first.
+</details>
+
+<details>
+<summary><b>Can bots or a team with many wallets still game it?</b></summary>
+
+Partly, and Footfall says so instead of hiding it. Team wallets and wallets they funded are excluded from organic numbers. The busiest wallet's share of calls is shown and flagged when it reaches half. Calls per wallet are visible, which is how `gnoswap/order/dca` (733 calls per wallet) stands out. What it cannot see: wallets funded through a realm or a second hop, and one person with several unrelated wallets. Those limits are listed below.
+</details>
+
+<details>
+<summary><b>Why do some realms show n/a for organic users?</b></summary>
+
+Organic means "not the team". For a realm under an address namespace (`gno.land/r/g1.../app`), that address is known to be the team. For a named namespace (`gno.land/r/gnoswap/...`) nobody has declared a team yet, so every caller would count as organic by construction, and the result would be a meaningless 100%. Footfall prints n/a until the team is declared with `SetTeam`: by the namespace owner itself for address namespaces on Onyx, or by an attestor on the team's behalf for named namespaces and other networks.
+</details>
+
+<details>
+<summary><b>How is this different from GnoScan or other explorers?</b></summary>
+
+An explorer answers "what happened on the chain". Footfall answers "is anyone using my product": distinct wallets, retention cohorts, funnels, organic share and concentration, as a weekly series, published where other realms can read it. It does not list blocks or transactions; it complements an explorer the way product analytics complements server logs.
+</details>
+
+<details>
+<summary><b>What does it cost to use?</b></summary>
+
+Reading is free: badges, pages and `verify` need no account. Registering a realm and declaring a team are two ordinary transactions. Running the collector costs nothing but time; a 35-day report on a busy mainnet realm takes a few minutes against the public indexer.
+</details>
+
+<details>
+<summary><b>What happens after the hackathon?</b></summary>
+
+The realm stays on Onyx with its history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled run so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and a second, independent attestor.
+</details>
+
+## Known limits
+
+1. **Direct calls only.** `MsgRun` scripts and realm-to-realm calls do not reach the realm as a `MsgCall`, so realms used mostly through other realms are undercounted.
+2. **Funding is traced one hop**, through bank sends. Coins moved through a realm or a second wallet are not followed.
+3. **Footfall counts addresses**, as the chain does. Session keys can make one person look like several wallets.
+4. **Block times are interpolated** from headers sampled every 20,000 blocks.
+5. **`verify` uses today's team.** If the owner changes it, older snapshots can recompute differently; each snapshot's method string records the team size and a hash of the list, so the change is visible.
+
+## Repository
+
+```
+realm/              the Footfall realm (Gno): registry, snapshots, disputes, read API, pages
+showcase/           a realm that imports Footfall and renders badges and trends
+collector/          footfall.py (report, attest, verify) and its tests
+docs/
+  method.md         how every number is computed, with a worked example
+  verify.md         how to re-check a snapshot, step by step
+  api.md            every function of the realm
+  data/             the 77 snapshots published on-chain, as JSON
+  assets/           the images in this page, generated from docs/data by build.py
+scripts/test.sh     runs every test and the Gno linter
+```
 
 ## Develop
 
@@ -126,10 +175,8 @@ func Render(_ string) string {
 scripts/test.sh   # realm (11 tests), showcase (3), collector (11), plus gno lint
 ```
 
-The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline.
-
-Built and tested with gno `v1.8.1` (the `v1.8.1-rc.1` tag that Onyx runs).
+The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1`, the version Onyx runs. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
 
 ## License
 
-MIT
+MIT. The images embed the Rubik typeface, under the SIL Open Font License.

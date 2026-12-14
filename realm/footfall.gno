@@ -384,7 +384,7 @@ func BadgeOn(network, path string) string {
 	if s.RetentionW1 != NA {
 		out += ", **" + fmtPermille(s.RetentionW1) + "** come back"
 	}
-	return out + " · " + s.Date + ", blocks " + fmtInt(s.FromHeight) + " to " + fmtInt(s.ToHeight)
+	return out + ", as of " + s.Date + ", blocks " + fmtInt(s.FromHeight) + " to " + fmtInt(s.ToHeight)
 }
 
 // Count returns how many realms are registered.
