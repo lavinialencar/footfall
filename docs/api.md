@@ -60,6 +60,7 @@ These are plain functions: no transaction, no fee.
 | `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out, and a corrected one can replace it |
 | `Hide(network, path, reason)` | the admin | takes a realm off the leaderboard with a public reason; its page and history stay. An empty reason shows it again |
+| `Unregister(network, path)` | the admin | removes a realm that has no snapshots yet (a typo, or spam filling the registry); a realm with history can only be hidden |
 | `DismissDispute(network, path, toHeight, index, reason)` | the admin | marks a spam objection as dismissed, with a public reason, freeing one of the 10 open slots; the objection stays visible |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |

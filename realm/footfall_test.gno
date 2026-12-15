@@ -503,3 +503,78 @@ func TestCoAttest(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(Render(net+":"+app), "co-attested by `"+second.String()+"`"))
 	uassert.True(t, strings.Contains(Render(""), " +1"))
 }
+
+// Filling the history with new snapshots never erases an open objection: the
+// oldest undisputed snapshot goes first.
+func TestDisputedSnapshotSurvivesEviction(cur realm, t *testing.T) {
+	app := path("evict")
+	testing.SkipHeights(1000)
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	Dispute(cross(cur), net, app, 10, "users differ")
+
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	from := int64(11)
+	for i := 0; i < MaxSnapshots+3; i++ {
+		attest(cur, app, from, from+10, 5, 4)
+		from += 11
+	}
+	h := History(net, app, 1000)
+	uassert.Equal(t, MaxSnapshots, len(h))
+	uassert.Equal(t, int64(10), h[0].ToHeight)
+	uassert.Equal(t, 1, activeDisputes(h[0]))
+	uassert.True(t, strings.Contains(Render(net+":"+app), "users differ"))
+}
+
+// A self-reported snapshot can neither block the attestor nor be raced by it,
+// and an owner cannot flood the history with tiny ranges.
+func TestSelfReportCannotBlockAttestor(cur realm, t *testing.T) {
+	own := "gno.land/r/" + alice.String() + "/blocker"
+	testing.SkipHeights(30000)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	register(cur, own)
+	attest(cur, own, 1, 20000, 5, 4)
+	uassert.AbortsContains(t, cur, "at least 10000 blocks after", func() { attest(cur, own, 20001, 25000, 5, 4) })
+
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	// the same end height is the self-reported snapshot's key: pick another
+	uassert.AbortsContains(t, cur, "a self-reported snapshot ends at this height", func() { attest(cur, own, 1, 20000, 6, 4) })
+	// a range that ends before the self-reported one lands, in height order
+	attest(cur, own, 1, 15000, 6, 4)
+	h := History(net, own, 10)
+	uassert.Equal(t, 2, len(h))
+	uassert.Equal(t, int64(15000), h[0].ToHeight)
+	uassert.False(t, h[0].SelfReported)
+	uassert.True(t, h[1].SelfReported)
+	// and the owner's series is closed from now on
+	testing.SetRealm(testing.NewUserRealm(alice))
+	uassert.AbortsContains(t, cur, "self-reported snapshots are closed", func() { attest(cur, own, 20001, 30000, 5, 4) })
+}
+
+func TestUnregister(cur realm, t *testing.T) {
+	empty, used := path("typo"), path("used")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, empty)
+	register(cur, used)
+	attest(cur, used, 1, 10, 5, 4)
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsContains(t, cur, "caller is not owner", func() { Unregister(cross(cur), net, empty) })
+
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	Unregister(cross(cur), net, empty)
+	uassert.False(t, IsRegistered(net, empty))
+	uassert.AbortsContains(t, cur, "use Hide instead", func() { Unregister(cross(cur), net, used) })
+}
+
+// The measured realm cannot confirm its own numbers from its code.
+func TestRealmCannotConfirmItself(cur realm, t *testing.T) {
+	app := "gno.land/r/gnoswap/selfconfirm"
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+	testing.SetRealm(testing.NewCodeRealm(app))
+	uassert.AbortsContains(t, cur, "cannot confirm", func() { Confirm(cross(cur), net, app, 10, hash) })
+}

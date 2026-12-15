@@ -1,4 +1,4 @@
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts people. On gnoswap/gov/staker, calls grew 58% in three weeks while monthly active wallets fell 21%." width="100%"></a>
+<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts wallets. On gnoswap/gov/staker, calls grew 58% in three weeks while monthly active wallets fell 21%." width="100%"></a>
 
 <p>
 <a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
@@ -17,7 +17,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **49** (realm 26, example realm 3, collector 20), run by CI on every push, including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **53** (realm 30, example realm 3, collector 20), run by CI on every push, including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realm uses `gno.land/p/nt`, the collector only the Python standard library |
 
@@ -33,7 +33,7 @@ Grant committees, hackathon judges, investors and builders mostly look at **tran
 
 <img src="docs/assets/pulse.svg" alt="Seven busy mainnet realms over three weeks: monthly active wallets fell on all of them, from 21% to 51%, while calls rose on some and fell on others." width="100%">
 
-Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad lost half of its monthly active wallets in three weeks**, and `gov/staker` gained 58% more calls while losing 21% of the people making them.
+Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad lost half of its monthly active wallets in three weeks**, and `gov/staker` gained 58% more calls while losing 21% of the wallets making them.
 
 ## How it works
 
@@ -53,7 +53,7 @@ A realm cannot read the transaction history of other realms, so the counting has
 
 1. **Every snapshot commits to its input.** `dataHash` is the SHA-256 of the exact list of calls (height, tx, message, caller, function), the team and the funded wallets. Same chain data, same hash.
 2. **Anyone can recompute it.** `footfall.py verify` reads the snapshot from the realm, rebuilds it from the public indexer and compares every field and the hash. [See it step by step.](docs/verify.md)
-3. **Checks live on-chain, both ways.** Anyone who recomputes a snapshot and gets the same hash co-signs it with `Confirm`; the leaderboard shows ✓ and the count. Objections live on-chain too: `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts.
+3. **Checks live on-chain, both ways.** Anyone who recomputes a snapshot and gets the same hash can say so with `Confirm`; the leaderboard shows ✓ and the count. A confirmation is a public claim by that wallet, not a proof. Objections live on-chain too: `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts. When the history is full, the oldest snapshot without an open objection goes first, so new snapshots cannot push a disputed one off the page.
 4. **The team list is declared, in public.** A realm declares its own team with `SetTeam`, either signed by the address in `gno.land/r/<address>/...` or called from the realm's own code, which works for named namespaces such as `gno.land/r/gnoswap/...` too. Once a realm has declared it, an attestor cannot overwrite it. For realms that never declare, an attestor can record the team its builders publish, visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%, and the realm is listed apart: not declaring a team never ranks a realm above one that did.
 
 ## Show your traction in your own realm
@@ -69,8 +69,11 @@ A realm under a named namespace has no owner address, so it speaks for itself fr
 ```go
 // anyone can call it; Footfall sees the call coming from this realm
 func JoinFootfall(cur realm) {
-    footfall.Register(cross(cur), footfall.HomeNetwork, "gno.land/r/gnoswap/app")
-    footfall.SetTeam(cross(cur), footfall.HomeNetwork, "gno.land/r/gnoswap/app", "g1...,g1...")
+    const me = "gno.land/r/gnoswap/app"
+    if !footfall.IsRegistered(footfall.HomeNetwork, me) { // an attestor may have added it already
+        footfall.Register(cross(cur), footfall.HomeNetwork, me)
+    }
+    footfall.SetTeam(cross(cur), footfall.HomeNetwork, me, "g1...,g1...")
 }
 ```
 
@@ -198,7 +201,7 @@ The Onyx deployment stays up with its history, `v5` goes to mainnet, and the col
 2. **Funding is traced one hop**, through bank sends. Coins moved through a realm or a second wallet are not followed.
 3. **Footfall counts addresses**, as the chain does. Session keys can make one person look like several wallets.
 4. **Block times are interpolated** from headers sampled every 20,000 blocks, so a chain halt inside one gap (Onyx stopped for about an hour on 2026-12-14 to upgrade) is spread across it. Heights, and so the hash, are exact; only the dates of single calls can be off by that much.
-5. **Self-reported snapshots are only as good as their checks.** The owner chooses the team it declares. The hash makes the numbers checkable, the team each snapshot used is stored with it, and the page keeps the `self` flag next to the number of confirmations from wallets outside the team; the owner, the team and the attestor cannot confirm. Once an attestor measures a realm, its owner can no longer self-report it.
+5. **Self-reported snapshots are only as good as their checks.** The owner chooses the team it declares. The hash makes the numbers checkable, the team each snapshot used is stored with it, and the page keeps the `self` flag next to the number of confirmations from wallets outside the team; the owner, the team, the realm itself and the attestor cannot confirm. A self-reported snapshot must end at least 10,000 blocks after the previous one, and it never blocks an attestor, whose snapshots are ordered among themselves. Once an attestor measures a realm, its owner can no longer self-report it.
 
 ## Deployments
 
@@ -230,7 +233,7 @@ scripts/contract.py generates realm/contract_test.gno from the collector
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (26 tests), example realm (3), collector (20), plus gno lint
+scripts/test.sh   # realm (30 tests), example realm (3), collector (20), plus gno lint
 ```
 
 The collector and the realm are written in two languages, so a mismatch between them only shows up when a real transaction fails. `scripts/contract.py` closes that gap: it runs edge cases (no calls, only the team, unmeasured, a busy realm with a bot) through the collector's own code and writes the resulting `Attest` calls into `realm/contract_test.gno`, which `gno test` signs against the realm. CI also fails if that file is out of date with the collector.

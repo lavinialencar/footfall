@@ -42,7 +42,7 @@ For `vinalize`, the team is one wallet, and **every one of the 21 wallets that c
 
 When there is no team to exclude (a named namespace with no declaration), organic numbers are **not measured** and print as n/a. Counting everyone as organic would always give 100%, which says nothing.
 
-## 4. Count people, not calls
+## 4. Count wallets, not calls
 
 | Metric | Rule | vinalize |
 |---|---|---|

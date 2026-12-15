@@ -39,19 +39,23 @@ const (
 	maxConfirms = 20
 	maxProjects = 500
 	maxPerOwner = 10 // realms a namespace owner can register without an attestor
+	// minSelfGap is how many blocks a self-reported snapshot must cover past the
+	// previous one, so an owner cannot flood the history with tiny ranges
+	minSelfGap = 10000
 )
 
 const (
-	EventRegistered  = "FootfallRegistered"
-	EventAttested    = "FootfallAttested"
-	EventAttestorSet = "FootfallAttestorSet"
-	EventTeamSet     = "FootfallTeamSet"
-	EventDisputed    = "FootfallDisputed"
-	EventRevoked     = "FootfallRevoked"
-	EventConfirmed   = "FootfallConfirmed"
-	EventHidden      = "FootfallHidden"
-	EventCoAttested  = "FootfallCoAttested"
-	EventDismissed   = "FootfallDismissed"
+	EventRegistered   = "FootfallRegistered"
+	EventAttested     = "FootfallAttested"
+	EventAttestorSet  = "FootfallAttestorSet"
+	EventTeamSet      = "FootfallTeamSet"
+	EventDisputed     = "FootfallDisputed"
+	EventRevoked      = "FootfallRevoked"
+	EventConfirmed    = "FootfallConfirmed"
+	EventHidden       = "FootfallHidden"
+	EventCoAttested   = "FootfallCoAttested"
+	EventDismissed    = "FootfallDismissed"
+	EventUnregistered = "FootfallUnregistered"
 )
 
 // Objection is a public dispute filed against a snapshot.
@@ -218,11 +222,19 @@ func Attest(
 	// instead of starting a parallel series; any difference is refused
 	for i := len(p.Snapshots) - 1; i >= 0; i-- {
 		s := p.Snapshots[i]
-		if s.Revoked || s.FromHeight != fromHeight || s.ToHeight != toHeight {
+		if s.Revoked || s.ToHeight != toHeight {
 			continue
 		}
 		if self {
 			panic("this range is already published")
+		}
+		if s.SelfReported {
+			// an attestor never co-signs or races a self-reported snapshot; the
+			// end height is its key, so the attestor picks a different one
+			panic("a self-reported snapshot ends at this height: attest a range that ends at another height")
+		}
+		if s.FromHeight != fromHeight {
+			continue
 		}
 		if s.Attestor == caller || hasAddress(s.CoAttestors, caller) {
 			panic("already attested by this address")
@@ -236,9 +248,14 @@ func Attest(
 		chain.Emit(EventCoAttested, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
 		return
 	}
-	// a revoked snapshot does not block its corrected replacement
-	if last, ok := latestOf(p); ok && toHeight <= last.ToHeight {
+	// a revoked snapshot does not block its corrected replacement, and a
+	// self-reported one never blocks an attestor: the attested series is
+	// ordered only against attested snapshots
+	if last, ok := latestFrom(p, self); ok && toHeight <= last.ToHeight {
 		panic("snapshot must end after the previous one")
+	}
+	if last, ok := latestFrom(p, true); self && ok && toHeight-last.ToHeight < minSelfGap {
+		panic("a self-reported snapshot must end at least 10000 blocks after the previous one")
 	}
 	if !validDate(date) {
 		panic("date must be YYYY-MM-DD")
@@ -279,7 +296,7 @@ func Attest(
 		panic("dataHash must be 64 lowercase hex characters")
 	}
 
-	p.Snapshots = append(p.Snapshots, Snapshot{
+	p.Snapshots = insertByHeight(p.Snapshots, Snapshot{
 		FromHeight:   fromHeight,
 		ToHeight:     toHeight,
 		Date:         date,
@@ -300,7 +317,7 @@ func Attest(
 		SelfReported: self,
 	})
 	if len(p.Snapshots) > MaxSnapshots {
-		p.Snapshots = p.Snapshots[len(p.Snapshots)-MaxSnapshots:]
+		p.Snapshots = evictOldest(p.Snapshots)
 	}
 	chain.Emit(EventAttested,
 		"key", p.Key(),
@@ -352,6 +369,7 @@ func Confirm(cur realm, network, path string, toHeight int64, dataHash string) {
 		panic("hash does not match this snapshot: file a Dispute instead")
 	}
 	if caller == s.Attestor || hasAddress(s.CoAttestors, caller) || caller == p.Registrant || namespaceAddress(p.Path) == caller ||
+		caller == chain.PackageAddress(p.Path) || (p.TeamBy != "" && caller == p.TeamBy) ||
 		strings.Contains(","+s.Team+",", ","+caller.String()+",") {
 		panic("the attestor, the owner and the team cannot confirm this snapshot")
 	}
@@ -387,6 +405,21 @@ func Hide(cur realm, network, path, reason string) {
 	}
 	p.Hidden = reason
 	chain.Emit(EventHidden, "key", p.Key(), "hidden", strconv.FormatBool(reason != ""))
+}
+
+// Unregister removes a realm that has no snapshots yet, for example a path
+// registered by mistake or to fill the registry. A realm with history can
+// only be hidden, so published numbers and disputes are never deleted.
+// Admin only.
+func Unregister(cur realm, network, path string) {
+	admin.AssertOwnedBy(cur.Previous().Address())
+	k := network + ":" + path
+	p := mustProject(k)
+	if len(p.Snapshots) > 0 {
+		panic("this realm has published snapshots: use Hide instead")
+	}
+	projects.Remove(k)
+	chain.Emit(EventUnregistered, "key", k)
 }
 
 // DismissDispute marks one objection as dismissed, with a public reason, so
@@ -568,6 +601,43 @@ func latestOf(p *Project) (Snapshot, bool) {
 	return Snapshot{}, false
 }
 
+// latestFrom returns the newest snapshot that is not revoked; with
+// includeSelf false it looks only at attested snapshots.
+func latestFrom(p *Project, includeSelf bool) (Snapshot, bool) {
+	for i := len(p.Snapshots) - 1; i >= 0; i-- {
+		s := p.Snapshots[i]
+		if !s.Revoked && (includeSelf || !s.SelfReported) {
+			return s, true
+		}
+	}
+	return Snapshot{}, false
+}
+
+// insertByHeight keeps the history ordered by end height, so an attested
+// snapshot can land below a newer self-reported one.
+func insertByHeight(list []Snapshot, s Snapshot) []Snapshot {
+	i := len(list)
+	for i > 0 && list[i-1].ToHeight > s.ToHeight {
+		i--
+	}
+	list = append(list, Snapshot{})
+	copy(list[i+1:], list[i:])
+	list[i] = s
+	return list
+}
+
+// evictOldest drops the oldest snapshot that has no open dispute, so filling
+// the history can never erase an objection. Only when every snapshot is
+// disputed does the oldest one go.
+func evictOldest(list []Snapshot) []Snapshot {
+	for i := range list {
+		if activeDisputes(list[i]) == 0 {
+			return append(list[:i:i], list[i+1:]...)
+		}
+	}
+	return list[1:]
+}
+
 func snapshotIndex(p *Project, toHeight int64) int {
 	for i := len(p.Snapshots) - 1; i >= 0; i-- {
 		if p.Snapshots[i].ToHeight == toHeight {
@@ -625,8 +695,6 @@ func namespaceAddress(path string) address {
 	return ""
 }
 
-// ownsNamespace reports whether addr owns the address namespace of path,
-// as in gno.land/r/<addr>/....
 // controls reports whether a caller speaks for a realm on the home network:
 // the address in gno.land/r/<address>/..., or the realm itself, calling from
 // its own code. The second works for named namespaces too (gno.land/r/gnoswap/...),
@@ -638,6 +706,8 @@ func controls(network, path string, caller address, callerPkg string) bool {
 	return ownsNamespace(caller, path) || (callerPkg != "" && callerPkg == path)
 }
 
+// ownsNamespace reports whether addr owns the address namespace of path,
+// as in gno.land/r/<addr>/....
 func ownsNamespace(addr address, path string) bool {
 	parts := strings.Split(path, "/")
 	return len(parts) >= 4 && parts[2] == addr.String()
