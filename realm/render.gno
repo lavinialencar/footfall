@@ -11,7 +11,7 @@ import (
 // base is this realm's gnoweb path, for links.
 const base = "/r/" + string(Admin) + "/footfall/v5"
 
-// self names this realm for action links, so a link stays right when the page
+// here names this realm for action links, so a link stays right when the page
 // is rendered from inside another realm (Badge, for example).
 const here = txlink.Realm("gno.land" + base)
 
