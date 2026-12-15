@@ -17,7 +17,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **53** (realm 30, example realm 3, collector 20), run by CI on every push, including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **56** (realm 31 plus 2 golden filetests, example realm 3, collector 20), run by CI on every push, including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realm uses `gno.land/p/nt`, the collector only the Python standard library |
 
@@ -233,10 +233,14 @@ scripts/contract.py generates realm/contract_test.gno from the collector
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (30 tests), example realm (3), collector (20), plus gno lint
+scripts/test.sh   # realm (31 tests, 2 filetests), example realm (3), collector (20), plus gno lint
 ```
 
 The collector and the realm are written in two languages, so a mismatch between them only shows up when a real transaction fails. `scripts/contract.py` closes that gap: it runs edge cases (no calls, only the team, unmeasured, a busy realm with a bot) through the collector's own code and writes the resulting `Attest` calls into `realm/contract_test.gno`, which `gno test` signs against the realm. CI also fails if that file is out of date with the collector.
+
+Two golden filetests in `realm/filetests/` pin what other tools read: the exact events `Register` and `Attest` emit, and the full markdown of a realm page. A change to either shows up as a diff in review.
+
+The pages offer each call as a gnoweb action link (`gno.land/p/moul/txlink/v0`), next to the plain command for the CLI. Text that users write, such as dispute reasons, goes through the official sanitizer (`gno.land/p/nt/markdown/sanitize/v0`) before it is rendered, so it cannot turn into a link or formatting.
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
 

@@ -3,10 +3,21 @@ package footfall
 import (
 	"strconv"
 	"strings"
+
+	"gno.land/p/moul/txlink/v0"
+	"gno.land/p/nt/markdown/sanitize/v0"
 )
 
 // base is this realm's gnoweb path, for links.
 const base = "/r/" + string(Admin) + "/footfall/v5"
+
+// self names this realm for action links, so a link stays right when the page
+// is rendered from inside another realm (Badge, for example).
+const here = txlink.Realm("gno.land" + base)
+
+// text makes a value written by a user inert in markdown: no links, no
+// emphasis, no strikethrough. Input is already limited by safeText.
+func text(s string) string { return sanitize.InlineText(s) }
 
 func backLink() string {
 	return "[Back to all realms](" + base + ")\n"
@@ -56,7 +67,9 @@ func renderHome() string {
 
 	b.WriteString("## Use it\n\n")
 	b.WriteString("1. **Register your realm:** `Register(\"" + HomeNetwork + "\", \"gno.land/r/<your address>/app\")`, from the address that owns the namespace, or from the realm's own code (any namespace, named ones too).\n")
+	b.WriteString("   [Register from your wallet](" + here.Call("Register", "network", HomeNetwork) + ")\n")
 	b.WriteString("2. **Declare your team:** `SetTeam(network, path, \"g1...,g1...\")`. Their calls, and calls from wallets they funded, stop counting as organic.\n")
+	b.WriteString("   [Declare it from your wallet](" + here.Call("SetTeam", "network", HomeNetwork) + ")\n")
 	b.WriteString("3. **Get measured:** run `python3 collector/footfall.py attest gno.land/r/<you>/app --network " + HomeNetwork + " --registry " + HomeNetwork + "`. It prints the `Attest` call; ")
 	b.WriteString("sign it from the namespace address and the snapshot appears here, marked self. No attestor needed.\n")
 	b.WriteString("4. **Check it:** anyone can recompute a snapshot with `footfall.py verify`, then `Confirm` it on-chain or `Dispute` it.\n")
@@ -114,7 +127,7 @@ func renderProject(key string) string {
 	b.WriteString("# " + shortPath(p.Path) + "\n\n")
 	b.WriteString("`" + p.Path + "` on **" + p.Network + "**, registered at block " + fmtInt(p.Height) + "\n\n")
 	if p.Hidden != "" {
-		b.WriteString("Hidden from the leaderboard by the admin: " + p.Hidden + "\n\n")
+		b.WriteString("Hidden from the leaderboard by the admin: " + text(p.Hidden) + "\n\n")
 	}
 	if p.Team != "" {
 		b.WriteString("Team declared on-chain by `" + p.TeamBy.String() + "`: " + strconv.Itoa(len(strings.Split(p.Team, ","))) + " wallet(s).\n\n")
@@ -174,11 +187,11 @@ func renderProject(key string) string {
 	for i := len(p.Snapshots) - 1; i >= 0; i-- {
 		for _, d := range p.Snapshots[i].Disputes {
 			if d.Dismissed {
-				b.WriteString("~~Disputed~~ (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + d.Reason +
-					". Dismissed by the admin: " + d.DismissReason + "\n\n")
+				b.WriteString("~~Disputed~~ (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) +
+					". Dismissed by the admin: " + text(d.DismissReason) + "\n\n")
 				continue
 			}
-			b.WriteString("**Disputed** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + d.Reason + "\n\n")
+			b.WriteString("**Disputed** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) + "\n\n")
 		}
 	}
 
@@ -197,7 +210,12 @@ func renderProject(key string) string {
 	b.WriteString("If it prints `MATCH`, it also prints a `Confirm` call with the hash it computed; signing it ")
 	b.WriteString("puts your statement on this page. A confirmation is a public, signed claim, not a proof. ")
 	b.WriteString("If it does not match, call `Dispute(\"" + p.Network + "\", \"" + p.Path + "\", " +
-		strconv.FormatInt(s.ToHeight, 10) + ", \"reason\")`.\n\n" + backLink())
+		strconv.FormatInt(s.ToHeight, 10) + ", \"reason\")`.\n\n")
+	to := strconv.FormatInt(s.ToHeight, 10)
+	b.WriteString("From a wallet in gnoweb: [Confirm this snapshot](" +
+		here.Call("Confirm", "network", p.Network, "path", p.Path, "toHeight", to) +
+		") (paste the hash `verify` printed) or [Dispute it](" +
+		here.Call("Dispute", "network", p.Network, "path", p.Path, "toHeight", to) + ").\n\n" + backLink())
 	return b.String()
 }
 

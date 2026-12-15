@@ -578,3 +578,20 @@ func TestRealmCannotConfirmItself(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewCodeRealm(app))
 	uassert.AbortsContains(t, cur, "cannot confirm", func() { Confirm(cross(cur), net, app, 10, hash) })
 }
+
+// Text a user wrote renders inert: no autolink, no strikethrough, no emphasis.
+func TestUserTextRendersInert(cur realm, t *testing.T) {
+	app := path("inert")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 5, 4)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	Dispute(cross(cur), net, app, 10, "www.example.com ~~x~~ _y_")
+	page := Render(net + ":" + app)
+	uassert.False(t, strings.Contains(page, "~~x~~"))
+	uassert.False(t, strings.Contains(page, " _y_"))
+	uassert.False(t, strings.Contains(page, "www.example.com"))
+	// the page offers the same calls as gnoweb action links
+	uassert.True(t, strings.Contains(page, "$help&func=Dispute"))
+	uassert.True(t, strings.Contains(page, "$help&func=Confirm"))
+}

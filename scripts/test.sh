@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 cp -R "$root/examples" "$work/"
 dest="$work/examples/gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall"
 mkdir -p "$dest/v5" "$dest/example"
-cp "$here"/realm/* "$dest/v5/"
+cp -R "$here"/realm/. "$dest/v5/"
 cp "$here"/showcase/* "$dest/example/"
 export GNOHOME="$work/gnohome"
 (cd "$dest/v5" && gno test . && gno lint .)
