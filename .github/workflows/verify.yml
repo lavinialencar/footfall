@@ -1,7 +1,8 @@
 name: verify
-# Every day, a machine nobody on the team controls recomputes the latest
-# on-chain snapshot of every tracked realm from the public indexer and
-# compares numbers and hash. The result is the job summary of each run.
+# Every day, a GitHub-hosted runner recomputes the latest on-chain snapshot
+# of every tracked realm from the public indexer and compares numbers and
+# hash. The result is the job summary of each run, public in the Actions tab;
+# anyone can rerun it here or fork the repository and run it themselves.
 on:
   schedule:
     - cron: "17 6 * * *"

@@ -33,6 +33,14 @@ class Compute(unittest.TestCase):
         self.assertEqual((m["organic_users"], m["organic_mau"], m["organic_share"]), (1, 1, 0.25))
         self.assertEqual(m["excluded_wallets"], ["bot", "team"])
 
+    def test_no_calls_with_a_team_is_measured_zero(self):
+        # the realm refuses organic users without an organic share, so an empty
+        # range with a known team must report 0, not NA
+        m = ff.compute([], NOW, team={"team"})
+        self.assertEqual((m["organic_users"], m["organic_mau"], m["organic_share"]), (0, 0, 0.0))
+        m = ff.compute([], NOW)
+        self.assertEqual((m["organic_users"], m["organic_share"]), (None, None))
+
     def test_retention_skips_the_oldest_cohort(self):
         # x is in the oldest cohort (already active), y and z start 2 weeks ago, only y comes back
         calls = [call("x", 20), call("x", 1), call("y", 12), call("y", 5), call("z", 12)]
@@ -86,6 +94,17 @@ class Helpers(unittest.TestCase):
         args = ff.attest_args("onyx", "gno.land/r/x/y", (1, 2, "", "2026-12-14 10:00"), m, "m")
         self.assertEqual(args[:5], ["onyx", "gno.land/r/x/y", "1", "2", "2026-12-14"])
         self.assertEqual(args[9:13], ["-1", "-1", "-1", "-1"])  # organic users, mau, share, retention
+
+    def test_registry_picks_package_and_chain(self):
+        saved = ff.FOOTFALL_NET
+        try:
+            for net, pkg, chain in (("mainnet", "/footfall/v5", "gnoland-1"), ("onyx", "/footfall/v4", "onyx-1")):
+                ff.FOOTFALL_NET = net
+                cmd = ff.attest_cmd(["x"], "k", ff.REGISTRIES[net])
+                self.assertIn(pkg, cmd)
+                self.assertIn(f"-chainid {chain}", cmd)
+        finally:
+            ff.FOOTFALL_NET = saved
 
     def test_height_at(self):
         class Fake(ff.Indexer):

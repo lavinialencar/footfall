@@ -7,17 +7,19 @@
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
 
-**Footfall is product analytics for Gno.land realms.** It reads every call a realm ever received, counts the people behind them, checks whether they come back, and separates real users from the team's own wallets. The result is published on-chain, where any realm can display it and anyone can recompute it.
+**[Watch the 2:24 demo video](https://youtu.be/fFFDkpK-MR4)**: the problem, the leaderboard, a snapshot recomputed to `MATCH`, and a badge in another realm.
 
-It works on **any realm, on testnet or mainnet, with no change to its code and with its full history.**
+**Footfall is product analytics for Gno.land realms.** It reads the calls a realm received from the public indexer, counts the wallets behind them, checks whether they come back, and separates outside users from the team's own wallets. The result is published on-chain, where any realm can display it and anyone can recompute it.
+
+It works on **any realm, on testnet or mainnet, with no change to its code**, over any block range back to the realm's first call. Published snapshots use a 35-day window.
 
 | Live now | |
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **45** (realm 24, example realm 3, collector 18), run by CI on every push [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
-| Daily public check | a GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash, on a machine the team does not control [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
-| Dependencies | none: Gno realms plus one Python file using the standard library |
+| Tests | **49** (realm 26, example realm 3, collector 20), run by CI on every push, including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
+| Dependencies | no third-party packages: the realm uses `gno.land/p/nt`, the collector only the Python standard library |
 
 ## The problem
 
@@ -47,20 +49,30 @@ Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad l
 
 <img src="docs/assets/trust.svg" alt="Four steps: commit a hash of the input, recompute it with verify, dispute on-chain if it does not match, revoke and strike out a bad snapshot." width="100%">
 
-A realm cannot read the transaction history of other realms, so the counting has to happen off-chain. Footfall does not ask you to trust whoever ran it:
+A realm cannot read the transaction history of other realms, so the counting has to happen off-chain. You do not have to take the attestor's word for it:
 
 1. **Every snapshot commits to its input.** `dataHash` is the SHA-256 of the exact list of calls (height, tx, message, caller, function), the team and the funded wallets. Same chain data, same hash.
 2. **Anyone can recompute it.** `footfall.py verify` reads the snapshot from the realm, rebuilds it from the public indexer and compares every field and the hash. [See it step by step.](docs/verify.md)
 3. **Checks live on-chain, both ways.** Anyone who recomputes a snapshot and gets the same hash co-signs it with `Confirm`; the leaderboard shows ✓ and the count. Objections live on-chain too: `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts.
-4. **The team list is declared, in public.** The owner of an address namespace declares it with `SetTeam`, signed from that address; for named namespaces an attestor records it on the team's behalf, on-chain and visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%, and the realm is listed apart: not declaring a team never ranks a realm above one that did.
+4. **The team list is declared, in public.** A realm declares its own team with `SetTeam`, either signed by the address in `gno.land/r/<address>/...` or called from the realm's own code, which works for named namespaces such as `gno.land/r/gnoswap/...` too. Once a realm has declared it, an attestor cannot overwrite it. For realms that never declare, an attestor can record the team its builders publish, visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%, and the realm is listed apart: not declaring a team never ranks a realm above one that did.
 
 ## Show your traction in your own realm
 
-A builder needs nobody's permission. From the address that owns `gno.land/r/<you>/...` on the network the registry runs on:
+A builder needs no attestor. From the address that owns `gno.land/r/<you>/...` on the network the registry runs on:
 
 1. `Register("onyx", "gno.land/r/<you>/app")` puts the realm in the registry.
 2. `SetTeam("onyx", "gno.land/r/<you>/app", "g1...,g1...")` names the team, so its wallets stop counting as users.
-3. `python3 footfall.py attest gno.land/r/<you>/app` computes the snapshot and prints the `Attest` call to sign. The registry shows it with a `self` flag, and anyone can `verify` it and `Confirm` or `Dispute` it on-chain.
+3. `python3 collector/footfall.py attest gno.land/r/<you>/app --network onyx --registry onyx` computes the snapshot and prints the `Attest` call to sign. The registry shows it with a `self` flag, and anyone can `verify` it and `Confirm` or `Dispute` it on-chain. A realm with no calls yet gets a valid zero snapshot.
+
+A realm under a named namespace has no owner address, so it speaks for itself from its own code (v5):
+
+```go
+// anyone can call it; Footfall sees the call coming from this realm
+func JoinFootfall(cur realm) {
+    footfall.Register(cross(cur), footfall.HomeNetwork, "gno.land/r/gnoswap/app")
+    footfall.SetTeam(cross(cur), footfall.HomeNetwork, "gno.land/r/gnoswap/app", "g1...,g1...")
+}
+```
 
 Then show it:
 
@@ -147,7 +159,7 @@ A Gno realm can only see calls made to itself, from the moment it starts countin
 <details>
 <summary><b>What stops the attestor from publishing made-up numbers?</b></summary>
 
-The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` recomputes it with one command and no account. A GitHub Action reruns `verify` on every tracked realm each day, on a machine the team does not control, and publishes the table. On mainnet (`v5`) a second attestor that recomputes the same range publishes through the same `Attest` call: identical numbers co-sign the snapshot (`+1` on the leaderboard), any difference is refused and pointed to `Dispute`. Anyone else can `Confirm` or `Dispute` on the realm's page. The realm still cannot check the numbers itself; it records who stands behind them.
+The hash ties each snapshot to one exact input, so a made-up number cannot match a recomputation. `verify` recomputes it with one command and no account. A scheduled GitHub Action reruns `verify` on every tracked realm and publishes the table in its public run log; anyone can rerun it or run `verify-all` themselves. In `v5` (mainnet) a second attestor that recomputes the same range publishes through the same `Attest` call: identical numbers co-sign the snapshot (`+1` on the leaderboard), any difference is refused and pointed to `Dispute`. Anyone else can `Confirm` or `Dispute` on the realm's page. The realm still cannot check the numbers itself; it records who stands behind them.
 </details>
 
 <details>
@@ -159,7 +171,7 @@ Partly. Team wallets and wallets they funded are excluded from organic numbers. 
 <details>
 <summary><b>Why do some realms show n/a for organic users?</b></summary>
 
-Organic means "not the team". For a realm under an address namespace (`gno.land/r/g1.../app`), that address is known to be the team. For a named namespace (`gno.land/r/gnoswap/...`) nobody has declared a team yet, so every caller would count as organic by construction, and the result would be a meaningless 100%. Footfall prints n/a until the team is declared with `SetTeam`: by the namespace owner itself for address namespaces on Onyx, or by an attestor on the team's behalf for named namespaces and other networks.
+Organic means "not the team". For a realm under an address namespace (`gno.land/r/g1.../app`), that address is known to be the team. For a named namespace (`gno.land/r/gnoswap/...`) nobody has declared a team yet, so every caller would count as organic by construction, and the result would be a meaningless 100%. Footfall prints n/a until the team is declared with `SetTeam`: by the realm itself (its address owner, or its own code, which covers named namespaces), or by an attestor recording the team its builders publish.
 </details>
 
 <details>
@@ -177,7 +189,7 @@ Reading is free: badges, pages and `verify` need no account. Registering a realm
 <details>
 <summary><b>What happens after the hackathon?</b></summary>
 
-Both deployments stay up with their history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled `attest` so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and inviting a second attestor outside the team.
+The Onyx deployment stays up with its history, `v5` goes to mainnet, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled `attest` so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and inviting a second attestor outside the team.
 </details>
 
 ## Known limits
@@ -192,10 +204,10 @@ Both deployments stay up with their history, and the collector keeps working aga
 
 | Network | Realm | Code |
 |---|---|---|
-| Gno.land mainnet | `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5` and `.../footfall/example` | this branch (`main`) |
+| Gno.land mainnet | `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5` and `.../footfall/example`, **deploying on 2026-12-16** (the links return 404 until then) | this branch (`main`) |
 | Onyx testnet | [`footfall/v4`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4) and [`footfall/example`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example) | tag [`onyx-v4`](https://github.com/lavinialencar/footfall/tree/onyx-v4) |
 
-Gno packages cannot be changed once published, so each fix that touches the realm gets a new path. `footfall/v2`, `footfall/v3` and `footfall/demo` on Onyx are earlier versions, kept only because the chain keeps them. Mainnet `v5` adds `Hide` and `DismissDispute` for spam, and says plainly that a confirmation is a claim, not a proof.
+Gno packages cannot be changed once published, so each fix that touches the realm gets a new path. `footfall/v2`, `footfall/v3` and `footfall/demo` on Onyx are earlier versions, kept only because the chain keeps them. What runs on Onyx (`v4`) is older than `main`. `v5` adds co-attestation by a second attestor, realms that register and declare their team from their own code, a trend line on the leaderboard, `Hide` and `DismissDispute` against spam, and says plainly that a confirmation is a claim, not a proof.
 
 The Builder Retention Prize thresholds used in the milestone check come from the [hackathon page](https://dorahacks.io/hackathon/gnome-tavern/detail).
 
@@ -212,13 +224,16 @@ docs/
   data/             the 77 snapshots published on-chain, as JSON
   assets/           the images in this page, generated from docs/data by build.py
 scripts/test.sh     runs every test and the Gno linter
+scripts/contract.py generates realm/contract_test.gno from the collector
 ```
 
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (24 tests), example realm (3), collector (18), plus gno lint
+scripts/test.sh   # realm (26 tests), example realm (3), collector (20), plus gno lint
 ```
+
+The collector and the realm are written in two languages, so a mismatch between them only shows up when a real transaction fails. `scripts/contract.py` closes that gap: it runs edge cases (no calls, only the team, unmeasured, a busy realm with a bot) through the collector's own code and writes the resulting `Attest` calls into `realm/contract_test.gno`, which `gno test` signs against the realm. CI also fails if that file is out of date with the collector.
 
 The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
 

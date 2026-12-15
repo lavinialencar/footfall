@@ -16,3 +16,4 @@ export GNOHOME="$work/gnohome"
 (cd "$dest/v5" && gno test . && gno lint .)
 (cd "$dest/example" && gno test . && gno lint .)
 python3 -m unittest discover -s "$here/collector" -p 'test_*.py'
+python3 "$here/scripts/contract.py" --check

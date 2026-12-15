@@ -38,7 +38,7 @@ func renderHome() string {
 	table(&b, measured, "No realm with a known team yet.")
 	b.WriteString("## Team not declared\n\n")
 	b.WriteString("Organic numbers need a declared team, so these are ranked by all monthly active users. ")
-	b.WriteString("The owner can fix that with one `SetTeam` call.\n\n")
+	b.WriteString("A realm can declare its own team with one `SetTeam` call from its own code; an attestor can also record a team its builders publish.\n\n")
 	table(&b, unknown, "None.")
 	b.WriteString("## Self-reported\n\n")
 	b.WriteString("Published by the realm's own owner. Never ranked against attested numbers; ")
@@ -55,9 +55,9 @@ func renderHome() string {
 	b.WriteString("or `Dispute` it, on the realm's page.\n\n")
 
 	b.WriteString("## Use it\n\n")
-	b.WriteString("1. **Register your realm:** `Register(\"" + HomeNetwork + "\", \"gno.land/r/<your address>/app\")`, from the address that owns the namespace.\n")
+	b.WriteString("1. **Register your realm:** `Register(\"" + HomeNetwork + "\", \"gno.land/r/<your address>/app\")`, from the address that owns the namespace, or from the realm's own code (any namespace, named ones too).\n")
 	b.WriteString("2. **Declare your team:** `SetTeam(network, path, \"g1...,g1...\")`. Their calls, and calls from wallets they funded, stop counting as organic.\n")
-	b.WriteString("3. **Get measured:** run `python3 footfall.py attest gno.land/r/<you>/app`. It prints the `Attest` call; ")
+	b.WriteString("3. **Get measured:** run `python3 collector/footfall.py attest gno.land/r/<you>/app --network " + HomeNetwork + " --registry " + HomeNetwork + "`. It prints the `Attest` call; ")
 	b.WriteString("sign it from the namespace address and the snapshot appears here, marked self. No attestor needed.\n")
 	b.WriteString("4. **Check it:** anyone can recompute a snapshot with `footfall.py verify`, then `Confirm` it on-chain or `Dispute` it.\n")
 	b.WriteString("5. **Show it:** in your own realm, `footfall.Badge(\"gno.land/r/you/app\")` returns a live line like:\n\n")
@@ -121,7 +121,7 @@ func renderProject(key string) string {
 	} else if ns := namespaceAddress(p.Path); ns != "" {
 		b.WriteString("No team declared: the namespace owner `" + ns.String() + "` counts as the team.\n\n")
 	} else {
-		b.WriteString("Team not declared, so organic numbers are n/a. The owner can declare it with `SetTeam`.\n\n")
+		b.WriteString("Team not declared, so organic numbers are n/a. The realm can declare it from its own code with `SetTeam`, or an attestor can record the team its builders publish.\n\n")
 	}
 	s, ok := latestOf(p)
 	if !ok {
@@ -192,7 +192,7 @@ func renderProject(key string) string {
 	}
 	b.WriteString(".\n\n")
 	b.WriteString("    python3 collector/footfall.py verify " + p.Path + " --network " + p.Network +
-		" --to-height " + strconv.FormatInt(s.ToHeight, 10) + "\n\n")
+		" --registry " + HomeNetwork + " --to-height " + strconv.FormatInt(s.ToHeight, 10) + "\n\n")
 	b.WriteString("The collector recomputes the snapshot from the public indexer and compares every number and the hash. ")
 	b.WriteString("If it prints `MATCH`, it also prints a `Confirm` call with the hash it computed; signing it ")
 	b.WriteString("puts your statement on this page. A confirmation is a public, signed claim, not a proof. ")
@@ -239,7 +239,6 @@ func warnFlag(s Snapshot) string {
 	return f
 }
 
-// trend compares the latest monthly active users with the previous snapshot.
 // trend draws monthly active users over the last 8 live snapshots, then the
 // change since the previous one.
 func trend(p *Project) string {

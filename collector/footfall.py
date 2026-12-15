@@ -20,8 +20,8 @@ the public indexer and compare it with what is stored on-chain.
 Standard library only. Python 3.9+.
 
     footfall.py report  gno.land/r/gnoswap/router --network mainnet
-    footfall.py attest  gno.land/r/ns/app --footfall gno.land/r/.../footfall/v4
-    footfall.py verify  gno.land/r/ns/app --to-height 1860065
+    footfall.py attest  gno.land/r/ns/app --registry onyx
+    footfall.py verify  gno.land/r/ns/app --to-height 1860065 --registry onyx
 """
 
 import argparse
@@ -374,7 +374,7 @@ def compute(calls, now, team=frozenset(), funded=frozenset(), steps=(), start=No
         "organic_calls": len(organic_calls) if measured else None,
         "organic_users": len({c["caller"] for c in organic_calls}) if measured else None,
         "organic_mau": active(30, organic_calls) if measured else None,
-        "organic_share": (round(len(organic_calls) / total, 3) if calls else None) if measured else None,
+        "organic_share": (round(len(organic_calls) / total, 3) if calls else 0.0) if measured else None,
         "top1_share": round(top[0][1] / total, 3) if top else 0.0,
         "top10_share": round(sum(n for _, n in top[:10]) / total, 3) if top else 0.0,
         "retention_w1": w1_avg,
@@ -707,7 +707,7 @@ def main(argv=None):
     FOOTFALL_NET = a.registry
     a.footfall = a.footfall or REGISTRIES[a.registry]
     if a.cmd == "verify-all":
-        sys.exit(cmd_verify_all(a, log_all := (None if a.quiet else (lambda s: print(s, file=sys.stderr)))))
+        sys.exit(cmd_verify_all(a, None if a.quiet else (lambda s: print(s, file=sys.stderr))))
     if a.cmd == "attest" and (a.team or a.no_chain_team):
         # the realm stores only the team declared on-chain, so verify could not reproduce it
         p.error("attest uses the team declared on-chain; declare extra wallets with SetTeam first")

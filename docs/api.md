@@ -53,8 +53,8 @@ These are plain functions: no transaction, no fee.
 
 | Function | Who can call it | What it does |
 |---|---|---|
-| `Register(network, path)` | an attestor; or, on Onyx, the owner of the realm's address namespace | adds a realm to the registry; a namespace owner can register up to 10 |
-| `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the namespace owner has declared it, only the owner can change it |
+| `Register(network, path)` | an attestor; or, on the network the registry runs on, whoever controls the realm: the address in `gno.land/r/<address>/...`, or the realm itself calling from its own code (named namespaces too) | adds a realm to the registry; a namespace owner can register up to 10 |
+| `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the realm's controller has declared it, only the controller can change it |
 | `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor, or the namespace owner for its own realm on the registry's network | publishes a snapshot; ranges must move forward. Owner snapshots are marked self-reported. In v5, a second attestor sending the same range co-signs it if every number and the hash match, and is refused otherwise |
 | `Confirm(network, path, toHeight, dataHash)` | anyone except the attestor, the registrant, the namespace owner and the declared team | a signed, public statement that the caller ran `verify` and got this hash; the realm cannot check that it did. Once per address, up to 20 |
 | `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |

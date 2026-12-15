@@ -111,10 +111,12 @@ var (
 	admin     = ownable.NewWithAddress(Admin)
 )
 
-// Register adds a realm to Footfall. Attestors can register any realm; on the
-// home network a namespace owner can register realms under their namespace.
+// Register adds a realm to Footfall. Attestors can register any realm. On the
+// home network a realm can also be registered by whoever controls it (see
+// controls), so a new realm can register itself from its own init.
 func Register(cur realm, network, path string) {
 	caller := cur.Previous().Address()
+	callerPkg := cur.Previous().PkgPath()
 	network, path = strings.TrimSpace(network), strings.TrimSpace(path)
 	if err := validateNetwork(network); err != "" {
 		panic(err)
@@ -122,7 +124,7 @@ func Register(cur realm, network, path string) {
 	if err := validatePath(path); err != "" {
 		panic(err)
 	}
-	if !IsAttestor(caller) && !(network == HomeNetwork && ownsNamespace(caller, path)) {
+	if !IsAttestor(caller) && !controls(network, path, caller, callerPkg) {
 		panic("only an attestor or the namespace owner can register " + path)
 	}
 	k := network + ":" + path
@@ -146,17 +148,19 @@ func Register(cur realm, network, path string) {
 
 // SetTeam declares the team wallets of a realm, comma-separated, up to 20.
 // The collector excludes them, and wallets they funded, from the organic
-// numbers. Callable by the namespace owner (home network) or an attestor.
+// numbers. Callable by an attestor or, on the home network, by whoever
+// controls the realm (see controls).
 func SetTeam(cur realm, network, path, wallets string) {
 	caller := cur.Previous().Address()
 	network, path = strings.TrimSpace(network), strings.TrimSpace(path)
 	p := mustProject(network + ":" + path)
-	owner := network == HomeNetwork && ownsNamespace(caller, path)
+	owner := controls(network, path, caller, cur.Previous().PkgPath())
 	if !IsAttestor(caller) && !owner {
 		panic("only an attestor or the namespace owner can set the team of " + path)
 	}
 	// once the namespace owner has declared the team, only the owner changes it
-	if !owner && p.TeamBy != "" && network == HomeNetwork && ownsNamespace(p.TeamBy, path) {
+	if !owner && p.TeamBy != "" && network == HomeNetwork &&
+		(ownsNamespace(p.TeamBy, path) || p.TeamBy == chain.PackageAddress(path)) {
 		panic("the namespace owner declared this team; only the owner can change it")
 	}
 	var clean []string
@@ -623,6 +627,17 @@ func namespaceAddress(path string) address {
 
 // ownsNamespace reports whether addr owns the address namespace of path,
 // as in gno.land/r/<addr>/....
+// controls reports whether a caller speaks for a realm on the home network:
+// the address in gno.land/r/<address>/..., or the realm itself, calling from
+// its own code. The second works for named namespaces too (gno.land/r/gnoswap/...),
+// the same check gno.land/r/nt/grc20reg uses to let a token register itself.
+func controls(network, path string, caller address, callerPkg string) bool {
+	if network != HomeNetwork {
+		return false
+	}
+	return ownsNamespace(caller, path) || (callerPkg != "" && callerPkg == path)
+}
+
 func ownsNamespace(addr address, path string) bool {
 	parts := strings.Split(path, "/")
 	return len(parts) >= 4 && parts[2] == addr.String()

@@ -59,6 +59,36 @@ func TestRegisterPermissions(cur realm, t *testing.T) {
 	uassert.True(t, IsRegistered("mainnet", app))
 }
 
+// A realm speaks for itself: called from its own code, it can register and
+// declare its team even under a named namespace, and nobody else can.
+func TestRealmDeclaresItself(cur realm, t *testing.T) {
+	app := "gno.land/r/gnoswap/selfdeclared"
+	other := "gno.land/r/evil/app"
+
+	// another realm cannot register or set the team of a realm it is not
+	testing.SetRealm(testing.NewCodeRealm(other))
+	uassert.AbortsContains(t, cur, "only an attestor or the namespace owner", func() { register(cur, app) })
+
+	testing.SetRealm(testing.NewCodeRealm(app))
+	register(cur, app)
+	uassert.True(t, IsRegistered(net, app))
+	// not on another network: a realm only speaks for itself where it lives
+	uassert.AbortsContains(t, cur, "only an attestor", func() { Register(cross(cur), "mainnet", app) })
+	SetTeam(cross(cur), net, app, bob.String())
+	uassert.Equal(t, bob.String(), Team(net, app))
+
+	testing.SetRealm(testing.NewCodeRealm(other))
+	uassert.AbortsContains(t, cur, "only an attestor or the namespace owner", func() {
+		SetTeam(cross(cur), net, app, alice.String())
+	})
+	// once the realm declared its team, an attestor cannot overwrite it
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	uassert.AbortsContains(t, cur, "only the owner can change it", func() {
+		SetTeam(cross(cur), net, app, alice.String())
+	})
+	uassert.Equal(t, bob.String(), Team(net, app))
+}
+
 func TestAttestPermissions(cur realm, t *testing.T) {
 	app := path("perm")
 	testing.SetRealm(testing.NewUserRealm(Admin))
