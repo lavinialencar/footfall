@@ -101,7 +101,7 @@ The [example realm](showcase/showcase.gno), live at `footfall/example`, does exa
 
 ## Pay only what Footfall backs
 
-A realm that pays out money needs more than a badge: it needs a yes or no it can check in code. `IsEligible` returns one, with the reason:
+`IsEligible` tells another realm, before it pays, whether a realm's latest attested numbers pass a bar. It returns true or false and a plain-text reason:
 
 ```go
 ok, why := footfall.IsEligible("mainnet", "gno.land/r/you/app", 20, 200)
