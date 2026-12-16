@@ -226,7 +226,7 @@ The Onyx deployment stays up with its history, `v5` goes to mainnet, and the col
 
 | Network | Realm | Code |
 |---|---|---|
-| Gno.land mainnet | `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5`, `.../footfall/example` and `.../footfall/grants`, **deploying on 2026-12-16** (the links return 404 until then) | this branch (`main`) |
+| Gno.land mainnet | [`footfall/v5`](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5), live since 2026-12-16 with all 28 realms; `.../footfall/example` and `.../footfall/grants` were sent on 2026-12-16 and are waiting in mainnet's package approval queue | this branch (`main`) |
 | Onyx testnet | [`footfall/v4`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4) and [`footfall/example`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example) | tag [`onyx-v4`](https://github.com/lavinialencar/footfall/tree/onyx-v4) |
 
 Gno packages cannot be changed once published, so each fix that touches the realm gets a new path. `footfall/v2`, `footfall/v3` and `footfall/demo` on Onyx are earlier versions, kept only because the chain keeps them. What runs on Onyx (`v4`) is older than `main`. `v5` adds the Merkle root of counted wallets with on-chain proofs (the `walletset` tree, embedded in the realm), `IsEligible` and the grants realm, suspension of an attestor whose snapshot a proof caught, co-attestation by a second attestor, realms that register and declare their team from their own code, a trend line on the leaderboard, `Hide` and `DismissDispute` against spam, and says plainly that a confirmation is a claim, not a proof.

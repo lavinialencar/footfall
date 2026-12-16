@@ -10,7 +10,7 @@ Every row points to code, a test or something live you can open. Code links are 
 
 | What | Link |
 |---|---|
-| Registry on mainnet (v5) | MAINNET_TODO `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5` |
+| Registry on mainnet (v5, 28 realms: 12 mainnet, 16 Onyx) | [gno.land/r/g1gd6l…/footfall/v5](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5) |
 | Grants realm on mainnet | MAINNET_TODO `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants` |
 | Badge inside another realm, mainnet | MAINNET_TODO `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example` |
 | Live site | [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) |
