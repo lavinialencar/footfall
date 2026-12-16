@@ -327,7 +327,7 @@ table.snaps tr.rv td:last-child{text-decoration:none}
   .top nav .hide-s{display:none}
   .top nav .btn{height:36px;padding:0 12px;font-size:13.5px}
   .hero{padding-top:44px}
-  .hero h1 span{white-space:normal}
+  .hero h1 span{white-space:normal;text-wrap:balance}
   .flow-intro h2{font-size:27px}
   .hero .lede{font-size:16.5px}
   .cta .btn{flex:1 1 auto}
