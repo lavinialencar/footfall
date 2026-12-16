@@ -78,6 +78,20 @@ The grants realm and Footfall's own example realm are live on mainnet (links at 
 | Claim refused, snapshot disputed by an attestor | [`z_2_dispute_refuses`](https://github.com/lavinialencar/footfall/blob/d9da337/grants/filetests/z_2_dispute_refuses_filetest.gno) |
 | Claim paid after the dispute was dismissed | [`z_7_dismissed_dispute_pays`](https://github.com/lavinialencar/footfall/blob/d9da337/grants/filetests/z_7_dismissed_dispute_pays_filetest.gno) |
 
+## How Footfall compares
+
+| | GnoScan | Headcount | Footfall |
+|---|---|---|---|
+| Works on a realm without changing its code | yes | no, the realm adds a line | yes |
+| History from the realm's first call | yes, calls only | no, from the day the line is added | yes |
+| Unique wallets, monthly actives, week-1 retention | no | yes | yes |
+| Leaves out the team and wallets it funded | no | no | yes |
+| Shows how concentrated the calls are and per function | calls per function | no | yes, with a warning |
+| Numbers anyone can recompute and challenge on-chain | n/a | counted on-chain | input hash, `verify`, Merkle proof, `Dispute` |
+| Another realm can pay on the numbers | no | no | `IsEligible` and the grants realm |
+
+Headcount counts inside the realm, so its numbers need no recomputation; Footfall counts off-chain and makes the count checkable instead (limit 1 below).
+
 ## Known limits
 
 1. **Counting happens off-chain.** The collector reads the public indexer and computes the numbers; the realm cannot recount them. What the chain enforces: who may publish, the input hash, ordering, the Merkle proof that a wallet was counted, an automatic dispute when a counted wallet is a declared team wallet, and that a dispute from an attestor or a proof blocks `IsEligible` and therefore any payout through it. `IsEligible` also refuses a snapshot with no wallets root, so every payout rests on a wallet set anyone can challenge. Wallets the team funded are still found off-chain, from transfer history. Trust comes from anyone being able to recompute a snapshot and then `Confirm` or `Dispute` it.
@@ -86,4 +100,4 @@ The grants realm and Footfall's own example realm are live on mainnet (links at 
 4. **A confirmation is a public claim by that wallet, not a proof.**
 5. **Only direct calls (`MsgCall`) count**, the same rule as the Builder Retention Prize. Realms reached through other realms or `MsgRun` look smaller than they are.
 6. **Outside adoption is still small.** No outside wallet has confirmed a snapshot yet.
-7. **`IsEligible` checks two numbers only:** organic monthly actives and week-1 retention. It does not look at how concentrated the calls are or which functions they hit. A realm with no declared team counts every wallet as organic, which is why wbubble is eligible at 36 of 36. The busiest wallet's share and the calls per function are on every realm page, so a grants round that wants a stricter rule can read them before it funds.
+7. **`IsEligible` checks two numbers only:** organic monthly actives and week-1 retention. It does not look at how concentrated the calls are or which functions they hit. A realm with no declared team counts every wallet except the namespace owner as organic: wbubble is eligible at 36 of 36, and 241 of its 244 calls are `Approve`. On bubblerumble6 one wallet makes 95.8% of the calls and the organic share of calls is 4.2%: Footfall counts that traffic with the team, so 20 organic monthly actives remain, and the page prints the warning "One wallet makes 95.8% of all calls". The busiest wallet's share and the calls per function are on every realm page, so a grants round that wants a stricter rule can read them before it funds.
