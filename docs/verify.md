@@ -69,7 +69,7 @@ gnokey maketx call -pkgpath gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 yourkey
 ```
 
-The reason is plain text, up to 200 characters. Anyone can dispute; a snapshot holds up to 10 objections. The admin can then `Revoke` it: it stays on the page, struck out, and stops counting on the leaderboard.
+The reason is plain text, up to 200 characters, one objection per address. Anyone can dispute. In v5 (mainnet) a snapshot takes up to 10 open objections from addresses that are not attestors; an objection the admin dismisses frees its slot, and attestors and proofs (`ChallengeTeamWallet`) are never capped. An attestor's objection blocks `IsEligible`; anyone else's shows on the page for an attestor to check. On Onyx, v4 accepts up to 10 objections per snapshot in total. The admin can then `Revoke` the snapshot: it stays on the page, struck out, and stops counting on the leaderboard.
 
 ## Why a correct snapshot can still differ
 

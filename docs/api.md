@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5` (this repository, for mainnet). Onyx runs `footfall/v4`, tag [`onyx-v4`](https://github.com/lavinialencar/footfall/tree/onyx-v4), which has the same read API without `Hide` and `DismissDispute`. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
+Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5` (this repository, for mainnet). Onyx runs `footfall/v4`, tag [`onyx-v4`](https://github.com/lavinialencar/footfall/tree/onyx-v4), an older version. v4 has `Register`, `SetTeam`, `Attest`, `Confirm`, `Dispute`, `Revoke`, `Unregister`, `SetAttestor`, `TransferAdmin` and the read functions `Badge`, `BadgeOn`, `Latest`, `History`, `MAUs`, `Team`, `IsRegistered`, `IsAttestor`, `Count`, `SnapshotLine`, `SnapshotMethod` and `SnapshotTeam`. It lacks `IsEligible`, `LatestAttested`, `OrganicSummary`, `OwnerSlots`, the wallet proofs (`AttachRoot`, `SnapshotRoot`, `ProveCounted`, `ChallengeTeamWallet`), `Hide`, `DismissDispute`, `SetOwnerCap`, `Reinstate` and `IsSuspended`. Its `Snapshot` has no `CoAttestors` or `WalletsRoot`, its `Objection` has only `By`, `Height` and `Reason`, a second attestor cannot co-sign, and a realm cannot register itself from its own code. A project is identified by a **network** (`onyx`, `mainnet`, or any lowercase name) and a **realm path**, so the same registry can describe realms on several chains.
 
 ## Read, from any realm or with `vm/qeval`
 
@@ -17,11 +17,12 @@ These are plain functions: no transaction, no fee.
 | `MAUs(network, path string, n int) []int64` | monthly active wallets of up to `n` newest snapshots that are not revoked, oldest first |
 | `Team(network, path string) string` | the declared team wallets, comma-separated |
 | `IsRegistered(network, path string) bool` | whether the realm is in the registry |
-| `IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64) (bool, string)` | whether the latest attested snapshot can back a payout, and why not: not measured, only self-reported, organic numbers not measured (named namespace with no declared team), below a minimum, no wallets root attached, or a dispute filed by an attestor or proven on-chain. Free-text disputes from other addresses do not block. A minimum of 0 skips that check |
+| `IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64) (bool, string)` | whether the latest attested snapshot can back a payout, and why not: not measured, only self-reported, organic numbers not measured (named namespace with no declared team), below a minimum, no wallets root attached, a dispute filed by an attestor or proven on-chain, or a snapshot published by an attestor that is suspended on this realm. Free-text disputes from other addresses do not block. A minimum of 0 skips that check |
 | `OrganicSummary(network, path string) string` | the latest attested snapshot as `key=value` fields: `to`, `date`, `organicMAU`, `organicUsers`, `retentionW1`, `openDisputes`, `blockingDisputes`, `confirmations`, `root` (`yes` or `no`; `-1` is not measured); empty when nothing is attested |
 | `LatestAttested(network, path string) (Snapshot, bool)` | the newest snapshot published by an attestor and not revoked: the one `IsEligible` judges |
 | `OwnerSlots() (used, limit int)` | how many realms namespace owners registered, and the cap. Attestors are not counted |
 | `IsAttestor(addr address) bool` | whether an address may publish snapshots |
+| `IsSuspended(network, path string, addr address) bool` | whether an address is suspended from publishing snapshots of this realm after a proven dispute |
 | `Count() int` | number of registered projects |
 | `SnapshotLine(network, path string, toHeight int64) string` | one snapshot as a single line of numbers, used by `verify` |
 | `SnapshotMethod(network, path string, toHeight int64) string` | the method a snapshot was computed with |
@@ -66,23 +67,24 @@ These are plain functions: no transaction, no fee.
 | `Confirm(network, path, toHeight, dataHash)` | anyone except the attestor, the registrant, the namespace owner and the declared team | a signed, public statement that the caller ran `verify` and got this hash; the realm cannot check that it did. Once per address, up to 20 |
 | `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot, shown on its page; one per address; no links. An attestor's objection blocks `IsEligible`; anyone else's does not. Up to 10 open objections from non-attestors; attestors are never capped |
 | `AttachRoot(network, path, toHeight, root)` | the address that published the snapshot, or a co-signer | commits, once, to the exact set of organic monthly-active wallets it counted; refused when organic numbers were not measured, and the empty-set root only goes with zero. A co-signer with a different root is refused. `IsEligible` needs a root |
-| `ChallengeTeamWallet(network, path, toHeight, wallet, proof)` | anyone | if `proof` shows that the snapshot counted, as organic, a wallet the same snapshot treats as team (a stored team wallet, the namespace owner, or the realm's own address), the realm files the dispute itself, marked proven. A proven dispute cannot be dismissed; it stops counting when the snapshot is revoked or a newer one is attested. One per snapshot, never stopped by the cap; revoked snapshots cannot be challenged |
+| `ChallengeTeamWallet(network, path, toHeight, wallet, proof)` | anyone | if `proof` shows that the snapshot counted, as organic, a wallet the same snapshot treats as team (a stored team wallet, the namespace owner, or the realm's own address), the realm files the dispute itself, marked proven. A proven dispute cannot be dismissed, and it blocks `IsEligible` until the snapshot is revoked. The attestor that signed the snapshot, and any co-signer, is suspended on that realm: `Attest` refuses it there, and `IsEligible` refuses a snapshot it published, until the admin revokes the caught snapshot and calls `Reinstate`. A newer snapshot from another attestor is judged on its own. One per snapshot, never stopped by the cap; revoked snapshots cannot be challenged |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out, and a corrected one can replace it |
 | `Hide(network, path, reason)` | the admin | takes a realm off the leaderboard with a public reason; its page and history stay. An empty reason shows it again |
 | `Unregister(network, path)` | the admin | removes a realm that has no snapshots yet (a typo, or spam filling the registry); a realm with history can only be hidden |
 | `DismissDispute(network, path, toHeight, index, reason)` | the admin | marks an objection as dismissed, with a public reason, freeing a slot and unblocking `IsEligible` if it was an attestor's; the objection stays visible. A proven dispute cannot be dismissed |
+| `Reinstate(network, path, attestor, reason)` | the admin | lifts a suspension on one realm, with a public reason, once every snapshot with a proven dispute that the address signed is revoked. The suspension stays on the realm's page, marked lifted. The admin is an attestor too, and can be suspended and reinstated the same way |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `SetOwnerCap(n)` | the admin | sets how many realms namespace owners can register in total; never below the number already registered |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
 
-Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallCoAttested`, `FootfallAttestorSet`, `FootfallRootAttached`, `FootfallChallenged`, `FootfallUnregistered`, `FootfallCapSet`), so indexers and other tools can follow the registry without polling it.
+Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallCoAttested`, `FootfallAttestorSet`, `FootfallRootAttached`, `FootfallChallenged`, `FootfallSuspended`, `FootfallReinstated`, `FootfallUnregistered`, `FootfallCapSet`), so indexers and other tools can follow the registry without polling it.
 
 ## Pages
 
 | Path | Shows |
 |---|---|
-| `/r/.../footfall/v4` | the leaderboard in three parts: attested realms with a known team, by organic monthly active wallets; realms without one, by monthly active wallets; then self-reported realms, never ranked against attested ones. Each table shows the top 25; realms with no snapshot yet are only counted. Hidden realms are left out. ⚠ marks a warning, ⚑ open disputes, ✓ confirmations, `self` a self-reported snapshot |
-| `/r/.../footfall/v4:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |
+| `/r/.../footfall/v5` (`v4` on Onyx) | the leaderboard in three parts: attested realms with a known team, by organic monthly active wallets; realms without one, by monthly active wallets; then self-reported realms, never ranked against attested ones. Each table shows the top 25; realms with no snapshot yet are only counted. Hidden realms are left out. ⚠ marks a warning, ⚑ open disputes, ✓ confirmations, `self` a self-reported snapshot |
+| `/r/.../footfall/v5:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, suspended attestors, and how to verify |
 
 ## Grants realm
 
@@ -101,7 +103,7 @@ Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants`. 
 
 ## Wallet tree
 
-`AttachRoot` commits to the organic monthly-active wallets as a Merkle tree. `realm/proof.gno` and `collector/footfall.py` build it the same way, and `realm/contract_test.gno` (generated from the collector) checks that every wallet the collector counts proves on-chain:
+`AttachRoot` commits to the organic monthly-active wallets as a Merkle tree. The tree is defined by the package `gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset` ([`walletset/walletset.gno`](../walletset/walletset.gno)), which has no state and exports `Root(wallets)`, `Proof(wallets, wallet)`, `Verify(root, wallet, proof)`, `ParseProof`, `LeafHash`, `NodeHash`, `EmptyRoot` and `MaxProofSteps`, so any realm can build or check a proof. The realm calls it, `collector/footfall.py` implements the same encoding in Python with the package as its specification, and `realm/contract_test.gno` (generated from the collector) checks that every wallet the collector counts proves on-chain:
 
 - leaves: the wallet addresses, deduplicated and sorted as strings;
 - leaf = SHA-256(`0x00` || address as UTF-8), node = SHA-256(`0x01` || left || right), so a node can never pass as a leaf;
