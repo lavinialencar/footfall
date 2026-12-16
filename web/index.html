@@ -7,25 +7,30 @@
 <meta name="description" content="Distinct wallets, week-1 retention and organic share for gno.land realms, published on-chain with a hash anyone can recompute.">
 <meta property="og:title" content="Footfall: who really uses each gno.land realm">
 <meta property="og:description" content="Explorers count calls. Footfall counts the wallets behind them, separates outside users from the team's own wallets, and publishes the numbers on-chain.">
-<meta name="theme-color" content="#151412">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23151412'/%3E%3Cpath d='M9 23V9h12M9 16h9' stroke='%23FF5A1F' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/rubik-400.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%230D0E10'/%3E%3Crect x='7' y='13' width='4' height='8' rx='2' fill='%23fff'/%3E%3Crect x='12.5' y='9' width='4' height='12' rx='2' fill='%23fff'/%3E%3Crect x='18' y='6' width='4' height='15' rx='2' fill='%230A9A47'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/schibsted.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/redhatmono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Footfall</a>
+  <a class="brand" href="#/" aria-label="Footfall, all realms"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0D0E10"/><rect x="7" y="13" width="4" height="8" rx="2" fill="#fff"/><rect x="12.5" y="9" width="4" height="12" rx="2" fill="#fff"/><rect x="18" y="6" width="4" height="15" rx="2" fill="#0A9A47"/></svg>Footfall</a>
+  <div class="hs">
+    <label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search a realm path or name" aria-label="Search a realm path or name" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sugg"><kbd aria-hidden="true">/</kbd></label>
+    <div class="sugg" id="sugg" role="listbox"></div>
+  </div>
   <nav>
-    <a href="#/" data-nav="home">Realms</a>
-    <a href="#/eligible" data-nav="eligible">Prize check</a>
+    <a href="#/" data-nav="home" class="hide-s">Realms</a>
     <a href="#/how" data-nav="how">How it works</a>
-    <a href="https://github.com/lavinialencar/footfall" class="ext">GitHub</a>
+    <a href="https://github.com/lavinialencar/footfall" class="hide-s">GitHub</a>
+    <a href="#/eligible" data-nav="eligible" class="btn pri">Prize check</a>
   </nav>
 </header>
 <main id="app" aria-live="polite"><p class="loading">Loading the registry…</p></main>
 <footer class="foot">
-  <p>Numbers come from the Footfall registry on chain. <span id="stamp"></span></p>
-  <p><a href="https://github.com/lavinialencar/footfall">Open source</a> · <a href="https://github.com/lavinialencar/footfall/blob/main/JUDGE.md">For judges</a></p>
+  <p>Every number is read from the Footfall registry on chain and can be recomputed with the open-source collector. <a href="https://github.com/lavinialencar/footfall">Source</a> · <a href="https://github.com/lavinialencar/footfall/blob/main/JUDGE.md">For judges</a></p>
+  <p class="m" id="stamp"></p>
 </footer>
 <script src="app.js" defer></script>
 </body>
