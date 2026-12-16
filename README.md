@@ -7,6 +7,8 @@
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
 
+**For judges:** [JUDGE.md](JUDGE.md) maps each judging criterion to code, tests and live links.
+
 **[Watch the 2:24 demo video](https://youtu.be/fFFDkpK-MR4)**: the problem, the leaderboard, a snapshot recomputed to `MATCH`, and a badge in another realm.
 
 **Footfall is product analytics for Gno.land realms.** It reads the calls a realm received from the public indexer, counts the wallets behind them, checks whether they come back, and separates outside users from the team's own wallets. The result is published on-chain, where any realm can display it and anyone can recompute it.
