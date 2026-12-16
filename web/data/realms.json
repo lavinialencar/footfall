@@ -2000,7 +2000,7 @@
  ],
  "sources": [
   {
-   "chain_id": "gnoland1",
+   "chain_id": "gnoland-1",
    "error": "vm/qrender: --= Error =--\nData: vm.InvalidPkgPathError{abciError:vm.abciError{}}\nMsg Traces:\n    0  github.com/gnolang/gno/gno.land/pkg/sdk/vm/errors.go:89 - package not found: gno.land/r/g1gd6lz8u324",
    "gnoweb": "https://gno.land",
    "name": "mainnet",
@@ -2009,7 +2009,7 @@
    "rpc": "https://rpc.gno.land:443"
   },
   {
-   "chain_id": "onyx-v4",
+   "chain_id": "onyx-1",
    "gnoweb": "https://onyx.testnets.gno.land",
    "name": "onyx",
    "ok": true,

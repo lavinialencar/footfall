@@ -5,10 +5,14 @@ Reads each registry through a node's public RPC (vm/qrender for the list of
 realms, vm/qeval for every realm's snapshot history, declared team and, where
 the registry has it, IsEligible). Standard library only.
 
-Sources are tried in order; a realm found in an earlier source is not read
-again from a later one. A source that fails (node down, registry not deployed
-yet) is reported in the output and skipped. If every source fails, the
-existing realms.json is left untouched and the script exits 1.
+Every source is read, and a realm found in several sources gets one history:
+its snapshots are merged by block range (the end height, plus the start
+height), and where two sources hold the same range the earlier source wins.
+Sources are listed in order of preference, mainnet v5 first, so once v5 holds
+a realm its older history from the Onyx v4 registry still shows next to it.
+A source that fails (node down, registry not deployed yet) is reported in the
+output and skipped. If every source fails, the existing realms.json is left
+untouched and the script exits 1.
 
     python3 web/build-data.py
     python3 web/build-data.py --source onyx=https://rpc.onyx.testnets.gno.land:443,gno.land/r/.../footfall/v4,https://onyx.testnets.gno.land
@@ -232,6 +236,49 @@ def read_realm(src, net, path):
     return r
 
 
+def merge(per_source):
+    """Merge the realms read from each source into one entry per realm.
+
+    per_source is a list of (source name, [realm dicts as read_realm returns])
+    in order of preference. A snapshot is identified by its block range; when
+    several sources hold the same range, only the most preferred source's
+    snapshots of that range are kept (a revoked one and its replacement from
+    the same source both stay).
+    Snapshots end up ordered by end height and carry the source they came
+    from. The realm's source, team and eligibility come from the most
+    preferred source that has the realm (the team falls back to a later
+    source if that one has none)."""
+    order, merged = [], {}
+    for name, realms in per_source:
+        for r in realms:
+            key = (r["network"], r["path"])
+            if key not in merged:
+                order.append(key)
+                merged[key] = {"network": r["network"], "path": r["path"], "team": r.get("team") or "",
+                               "source": name, "sources": [], "snapshots": [], "_ranges": {}}
+                if "eligible" in r:
+                    merged[key]["eligible"] = r["eligible"]
+            m = merged[key]
+            if name not in m["sources"]:
+                m["sources"].append(name)
+            if not m["team"] and r.get("team"):
+                m["team"] = r["team"]
+            for snap in r["snapshots"]:
+                # a revoked snapshot and its replacement can share a range in
+                # one registry: both stay; across registries the first wins
+                rng = (snap.get("from"), snap.get("to"))
+                if m["_ranges"].setdefault(rng, name) != name:
+                    continue
+                m["snapshots"].append(dict(snap, source=name))
+    out = []
+    for key in order:
+        m = merged[key]
+        del m["_ranges"]
+        m["snapshots"].sort(key=lambda x: (x.get("to") or 0, x.get("from") or 0))
+        out.append(m)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", action="append", help="name=rpc,registry,gnoweb[,chain id]")
@@ -240,7 +287,7 @@ def main():
     specs = a.source or [s for s in os.environ.get("FOOTFALL_SOURCES", "").split(";") if s] or DEFAULT_SOURCES
     sources = [parse_source(s) for s in specs]
 
-    realms, seen, report = [], set(), []
+    per_source, report = [], []
     for src in sources:
         entry = {k: src[k] for k in ("name", "registry", "gnoweb", "chain_id", "rpc")}
         try:
@@ -250,10 +297,8 @@ def main():
             report.append(entry)
             print(f"{src['name']}: skipped ({str(e)[:120]})", file=sys.stderr)
             continue
-        n = 0
+        n, got = 0, []
         for net, path in keys:
-            if (net, path) in seen:
-                continue
             try:
                 r = read_realm(src, net, path)
             except Exception as e:
@@ -261,14 +306,14 @@ def main():
                 continue
             if not r:
                 continue
-            r["source"] = src["name"]
-            realms.append(r)
-            seen.add((net, path))
+            got.append(r)
             n += 1
+        per_source.append((src["name"], got))
         entry.update(ok=n > 0, realms=n)
         report.append(entry)
         print(f"{src['name']}: {n} realms", file=sys.stderr)
 
+    realms = merge(per_source)
     if not realms:
         print("no source answered; keeping the previous data", file=sys.stderr)
         return 1
