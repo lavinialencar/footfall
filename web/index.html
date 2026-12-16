@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footfall: who really uses each gno.land realm</title>
+<meta name="description" content="Distinct wallets, week-1 retention and organic share for gno.land realms, published on-chain with a hash anyone can recompute.">
+<meta property="og:title" content="Footfall: who really uses each gno.land realm">
+<meta property="og:description" content="Explorers count calls. Footfall counts the wallets behind them, separates outside users from the team's own wallets, and publishes the numbers on-chain.">
+<meta name="theme-color" content="#151412">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23151412'/%3E%3Cpath d='M9 23V9h12M9 16h9' stroke='%23FF5A1F' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/rubik-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>Footfall</a>
+  <nav>
+    <a href="#/" data-nav="home">Realms</a>
+    <a href="#/eligible" data-nav="eligible">Prize check</a>
+    <a href="#/how" data-nav="how">How it works</a>
+    <a href="https://github.com/lavinialencar/footfall" class="ext">GitHub</a>
+  </nav>
+</header>
+<main id="app" aria-live="polite"><p class="loading">Loading the registry…</p></main>
+<footer class="foot">
+  <p>Numbers come from the Footfall registry on chain. <span id="stamp"></span></p>
+  <p><a href="https://github.com/lavinialencar/footfall">Open source</a> · <a href="https://github.com/lavinialencar/footfall/blob/main/JUDGE.md">For judges</a></p>
+</footer>
+<script src="app.js" defer></script>
+</body>
+</html>
