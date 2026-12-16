@@ -1,7 +1,7 @@
 <a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts wallets. On gnoswap/gov/staker, calls grew 58% in three weeks while monthly active wallets fell 21%." width="100%"></a>
 
 <p>
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
+<a href="https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
 <a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
 <a href="docs/verify.md"><img src="docs/assets/btn-verify.svg" alt="Verify a number" height="44"></a>&nbsp;
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
