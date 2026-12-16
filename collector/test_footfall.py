@@ -154,7 +154,7 @@ class Network(unittest.TestCase):
 
 
 class WalletTree(unittest.TestCase):
-    """The tree realm/proof.gno verifies. Vectors pinned in realm/proof_test.gno too."""
+    """The tree walletset/walletset.gno defines. Vectors pinned in walletset/walletset_test.gno too."""
 
     W = ["g1c", "g1a", "g1b", "g1d", "g1e"]
     ROOT = "1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391"

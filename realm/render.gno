@@ -206,6 +206,17 @@ func renderProject(key string) string {
 		}
 	}
 
+	for _, x := range p.Suspended {
+		b.WriteString("**Attestor suspended** at block " + fmtInt(x.Height) + ": `" + x.Attestor.String() +
+			"` signed the snapshot ending at block " + fmtInt(x.ToHeight) + ", where a proof found a team wallet counted as organic. " +
+			"It cannot publish snapshots of this realm")
+		if x.Lifted {
+			b.WriteString(" until block " + fmtInt(x.LiftedAt) + ", when the admin reinstated it: " + text(x.LiftedReason) + "\n\n")
+		} else {
+			b.WriteString(" until the admin revokes that snapshot and reinstates it.\n\n")
+		}
+	}
+
 	b.WriteString("## Verify\n\n")
 	b.WriteString("Input hash `" + s.DataHash + "`, method `" + s.Method + "`, attested by `" + s.Attestor.String() + "`")
 	for _, a := range s.CoAttestors {

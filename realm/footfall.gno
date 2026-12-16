@@ -1,5 +1,6 @@
 // Package footfall is an on-chain registry of usage snapshots for Gno.land
-// realms: product analytics that live where the product lives.
+// realms. Each snapshot holds the usage numbers of one realm over a block
+// range, stored on the chain the registry runs on.
 //
 // The Footfall collector reads a realm's call history from the public
 // tx-indexer, computes calls, unique callers, active users, week-1 retention
@@ -56,6 +57,8 @@ const (
 	EventDismissed    = "FootfallDismissed"
 	EventUnregistered = "FootfallUnregistered"
 	EventCapSet       = "FootfallCapSet"
+	EventSuspended    = "FootfallSuspended"
+	EventReinstated   = "FootfallReinstated"
 )
 
 // Objection is a public dispute filed against a snapshot.
@@ -98,6 +101,20 @@ type Snapshot struct {
 	AttestedAt   int64     // block height on this chain when it was published
 }
 
+// Suspension records that a proof caught a snapshot counting a team wallet as
+// organic (ChallengeTeamWallet). Every address that signed that snapshot, the
+// attestor and any co-signer, can no longer publish snapshots of this realm
+// until the admin revokes the snapshot and calls Reinstate. The record stays
+// on the realm's page after it is lifted.
+type Suspension struct {
+	Attestor     address
+	ToHeight     int64  // end height of the snapshot the proof caught
+	Height       int64  // block of the proof
+	Lifted       bool   // set by Reinstate
+	LiftedAt     int64  // block of the Reinstate call
+	LiftedReason string // the admin's public reason
+}
+
 // Project is a registered realm on a network, with its team and history.
 type Project struct {
 	Network    string // where the realm lives: "onyx", "mainnet"
@@ -109,6 +126,7 @@ type Project struct {
 	Snapshots  []Snapshot
 	Hidden     string // non-empty: the admin hid it from the leaderboard, for this reason
 	ByOwner    bool   // registered by its namespace owner or itself, so it counts toward the owner caps
+	Suspended  []Suspension
 }
 
 // Key is how a project is addressed: "network:path".
@@ -225,6 +243,11 @@ func Attest(
 		panic("only an attestor or the namespace owner can attest " + path)
 	}
 	p := mustProject(network + ":" + path)
+	// a proof caught this address counting a team wallet as organic here: it
+	// cannot publish or co-sign this realm until the admin reinstates it
+	if isSuspended(p, caller) {
+		panic("suspended from attesting this realm after a proven dispute: the admin must revoke that snapshot and call Reinstate")
+	}
 	// once an attestor measures a realm, the owner can no longer add its own
 	// snapshots, so self-reported ones can never evict or block attested ones
 	if self && attestedOnce(p) {
@@ -549,6 +572,66 @@ func SetAttestor(cur realm, addr address, allowed bool) {
 	chain.Emit(EventAttestorSet, "addr", addr.String(), "allowed", strconv.FormatBool(allowed))
 }
 
+// Reinstate lifts the suspension of an address on one realm, with a public
+// reason. Every snapshot of the realm that has a proven dispute and that the
+// address signed must be revoked first, so the numbers the proof caught never
+// count again. The suspension stays on the realm's page, marked lifted.
+// Admin only; the admin can reinstate itself, in public, the same way.
+func Reinstate(cur realm, network, path string, attestor address, reason string) {
+	admin.AssertOwnedBy(cur.Previous().Address())
+	p := mustProject(network + ":" + path)
+	reason = strings.TrimSpace(reason)
+	if reason == "" || len(reason) > 200 || !safeText(reason) || strings.Contains(reason, "://") {
+		panic("reason must be 1 to 200 characters, no markdown or links")
+	}
+	if !isSuspended(p, attestor) {
+		panic("this address is not suspended on this realm")
+	}
+	for _, sn := range p.Snapshots {
+		if sn.Revoked || (sn.Attestor != attestor && !hasAddress(sn.CoAttestors, attestor)) {
+			continue
+		}
+		for _, d := range sn.Disputes {
+			if d.Proven {
+				panic("revoke the snapshot ending at block " + strconv.FormatInt(sn.ToHeight, 10) + " first: it has a proven dispute")
+			}
+		}
+	}
+	for i := range p.Suspended {
+		if p.Suspended[i].Attestor == attestor && !p.Suspended[i].Lifted {
+			p.Suspended[i].Lifted = true
+			p.Suspended[i].LiftedAt = runtime.ChainHeight()
+			p.Suspended[i].LiftedReason = reason
+		}
+	}
+	chain.Emit(EventReinstated, "key", p.Key(), "attestor", attestor.String())
+}
+
+// IsSuspended reports whether addr is suspended from publishing snapshots of a
+// realm after a proven dispute.
+func IsSuspended(network, path string, addr address) bool {
+	v := projects.Get(network + ":" + path)
+	return v != nil && isSuspended(v.(*Project), addr)
+}
+
+// suspend records a suspension of addr on p, unless one is already open.
+func suspend(p *Project, addr address, toHeight int64) {
+	if isSuspended(p, addr) {
+		return
+	}
+	p.Suspended = append(p.Suspended, Suspension{Attestor: addr, ToHeight: toHeight, Height: runtime.ChainHeight()})
+	chain.Emit(EventSuspended, "key", p.Key(), "attestor", addr.String(), "to", strconv.FormatInt(toHeight, 10))
+}
+
+func isSuspended(p *Project, addr address) bool {
+	for _, x := range p.Suspended {
+		if x.Attestor == addr && !x.Lifted {
+			return true
+		}
+	}
+	return false
+}
+
 // TransferAdmin hands the admin role to another address. Admin only.
 func TransferAdmin(cur realm, newAdmin address) {
 	if err := admin.TransferOwnership(0, cur, newAdmin); err != nil {
@@ -669,9 +752,12 @@ func BadgeOn(network, path string) string {
 //   - no attestor has measured it (self-reported numbers never qualify);
 //   - that snapshot has an open dispute filed by an attestor (until the admin
 //     dismisses it with a public reason) or one proven on-chain with
-//     ChallengeTeamWallet (until the snapshot is revoked or a newer one is
-//     attested). Free-text disputes from other addresses show on the page
-//     but do not block, so nobody can veto a payout for free;
+//     ChallengeTeamWallet (until the snapshot is revoked). Free-text disputes
+//     from other addresses show on the page but do not block, so nobody can
+//     veto a payout for free;
+//   - the address that published that snapshot is suspended on this realm
+//     because a proof caught one of its snapshots (see Suspension), so the
+//     same attestor cannot clear a proven dispute by publishing a newer one;
 //   - organic numbers were not measured: a realm in a named namespace with no
 //     declared team (in an address namespace the owner always counts as team);
 //   - organic monthly actives or week-1 retention are below the minimums;
@@ -699,6 +785,10 @@ func IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64)
 	if n := blockingDisputes(s); n > 0 {
 		return false, "the snapshot ending at block " + to + " has " + strconv.Itoa(n) +
 			" open dispute(s) from an attestor or proven on-chain"
+	}
+	if isSuspended(p, s.Attestor) {
+		return false, "the attestor of the snapshot ending at block " + to +
+			" is suspended on this realm after a proven dispute"
 	}
 	if s.OrganicMAU == NA {
 		return false, "team not declared, so organic users are unknown"

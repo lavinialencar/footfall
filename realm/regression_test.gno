@@ -166,3 +166,16 @@ func TestLeaderboardKeepsTopN(t *testing.T) {
 		}
 	}
 }
+
+// The home network is named from the chain ID; a chain Footfall does not know
+// is named by its own ID instead of being passed off as Onyx.
+func TestNetworkName(t *testing.T) {
+	uassert.Equal(t, "mainnet", networkName("gnoland-1"))
+	uassert.Equal(t, "onyx", networkName("onyx-1"))
+	uassert.Equal(t, "onyx", networkName("dev")) // gno test and gnodev
+	uassert.Equal(t, "test12", networkName("test12"))
+	uassert.Equal(t, "staging-2", networkName("Staging-2"))
+	uassert.Equal(t, "unknown", networkName("a_chain_with_underscores"))
+	uassert.Equal(t, "unknown", networkName(""))
+	uassert.Equal(t, "onyx", HomeNetwork)
+}

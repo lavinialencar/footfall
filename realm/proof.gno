@@ -6,34 +6,27 @@ package footfall
 // says is the team's, the realm marks the snapshot disputed on its own: the
 // contradiction is checked by code, so the admin cannot dismiss it.
 //
-// Encoding (collector/footfall.py builds the same tree):
-//   - leaves are the organic monthly-active wallet addresses, deduplicated
-//     and sorted as strings;
-//   - leaf = SHA-256(0x00 || address as UTF-8);
-//   - node = SHA-256(0x01 || left || right);
-//   - each level pairs nodes left to right; an odd last node moves up unchanged;
-//   - the root of an empty set is SHA-256("footfall-wallets-v1:empty");
-//   - a proof lists the siblings from the leaf up, comma-separated, each one
-//     "l" or "r" (the side the sibling sits on) and 64 hex characters.
+// The tree, its proofs and the empty-set root are defined in the package
+// gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset,
+// which collector/footfall.py follows.
 
 import (
 	"chain"
 	"chain/runtime"
-	"crypto/sha256"
-	"encoding/hex"
 	"strconv"
 	"strings"
+
+	"gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset"
 )
 
 const (
 	EventRootAttached = "FootfallRootAttached"
 	EventChallenged   = "FootfallChallenged"
-	maxProofSteps     = 32 // a tree of up to 2^32 wallets
 )
 
 // EmptyWalletsRoot is the root of a snapshot that counted no organic monthly
 // active wallet.
-var EmptyWalletsRoot = sumHex([]byte("footfall-wallets-v1:empty"))
+var EmptyWalletsRoot = walletset.EmptyRoot
 
 // AttachRoot records the Merkle root of the wallets a snapshot counted as
 // organic monthly actives. The address that published the snapshot, or an
@@ -91,7 +84,7 @@ func ProveCounted(network, path string, toHeight int64, wallet, proof string) bo
 		return false
 	}
 	s := v.(*Project).Snapshots[i]
-	return s.WalletsRoot != "" && checkProof(s.WalletsRoot, wallet, proof)
+	return s.WalletsRoot != "" && walletset.Verify(s.WalletsRoot, wallet, proof)
 }
 
 // liveIndex finds the snapshot that ends at toHeight and is not revoked.
@@ -108,8 +101,12 @@ func liveIndex(p *Project, toHeight int64) (int, bool) {
 // wallet the same snapshot treats as the team's: one of the team wallets
 // stored with it, the namespace owner, or the realm's own address. If the
 // proof holds, the realm files the dispute itself. A proven dispute cannot be
-// dismissed by the admin, and it makes IsEligible answer false. Anyone can
-// call it; one proven dispute per snapshot is enough.
+// dismissed by the admin, and it makes IsEligible answer false until the
+// snapshot is revoked. The addresses that signed the snapshot (its attestor
+// and any co-signer) are suspended from publishing snapshots of this realm
+// until the admin revokes it and calls Reinstate, and while the attestor of
+// the latest attested snapshot is suspended, IsEligible answers false. Anyone
+// can call it; one proven dispute per snapshot is enough.
 func ChallengeTeamWallet(cur realm, network, path string, toHeight int64, wallet, proof string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
@@ -126,7 +123,7 @@ func ChallengeTeamWallet(cur realm, network, path string, toHeight int64, wallet
 			panic("this snapshot already has a proven dispute")
 		}
 	}
-	if !checkProof(s.WalletsRoot, wallet, proof) {
+	if !walletset.Verify(s.WalletsRoot, wallet, proof) {
 		panic("the proof does not show this wallet in the counted set")
 	}
 	if !isSnapshotTeam(p, s, wallet) {
@@ -139,6 +136,10 @@ func ChallengeTeamWallet(cur realm, network, path string, toHeight int64, wallet
 		Proven: true,
 	})
 	chain.Emit(EventChallenged, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "wallet", wallet, "by", caller.String())
+	suspend(p, s.Attestor, toHeight)
+	for _, a := range s.CoAttestors {
+		suspend(p, a, toHeight)
+	}
 }
 
 func isSnapshotTeam(p *Project, s Snapshot, wallet string) bool {
@@ -152,54 +153,4 @@ func isSnapshotTeam(p *Project, s Snapshot, wallet string) bool {
 		return true
 	}
 	return p.Network == HomeNetwork && chain.PackageAddress(p.Path).String() == wallet
-}
-
-func checkProof(root, wallet, proof string) bool {
-	h := leafHash(wallet)
-	if proof != "" {
-		steps := strings.Split(proof, ",")
-		if len(steps) > maxProofSteps {
-			return false
-		}
-		for _, st := range steps {
-			if len(st) != 65 || !validHash(st[1:]) {
-				return false
-			}
-			sib, err := hex.DecodeString(st[1:])
-			if err != nil {
-				return false
-			}
-			switch st[0] {
-			case 'l':
-				h = nodeHash(sib, h)
-			case 'r':
-				h = nodeHash(h, sib)
-			default:
-				return false
-			}
-		}
-	}
-	return hex.EncodeToString(h) == root
-}
-
-func leafHash(wallet string) []byte {
-	b := make([]byte, 0, len(wallet)+1)
-	b = append(b, 0)
-	b = append(b, wallet...)
-	sum := sha256.Sum256(b)
-	return sum[:]
-}
-
-func nodeHash(left, right []byte) []byte {
-	b := make([]byte, 0, 65)
-	b = append(b, 1)
-	b = append(b, left...)
-	b = append(b, right...)
-	sum := sha256.Sum256(b)
-	return sum[:]
-}
-
-func sumHex(b []byte) string {
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
 }

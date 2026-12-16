@@ -20,7 +20,7 @@ def call(caller, days_ago, func="Do"):
 
 
 def verify(root, wallet, proof):
-    """Verifier written from the spec in realm/proof.gno, not from footfall.py."""
+    """Verifier written from the spec in walletset/walletset.gno, not from footfall.py."""
     h = hashlib.sha256(b"\x00" + wallet.encode()).digest()
     for st in filter(None, proof.split(",")):
         if len(st) != 65 or st[0] not in "lr":

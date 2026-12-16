@@ -400,7 +400,9 @@ def data_hash(net, realm, start, end, calls, team, funded):
 
 
 # --------------------------------------------------------------------------
-# Wallet proofs: the same tree as realm/proof.gno
+# Wallet proofs. The specification is the Gno package
+# gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset
+# (walletset/walletset.gno); this is the same tree in Python
 #   leaf = SHA-256(0x00 || address), node = SHA-256(0x01 || left || right),
 #   leaves deduplicated and sorted, an odd last node moves up unchanged,
 #   proof = siblings from the leaf up, "l"/"r" + 64 hex, comma-separated.
@@ -425,7 +427,7 @@ def _up(level):
 
 
 def wallets_root(wallets):
-    """Merkle root of a wallet set, as realm/proof.gno computes it."""
+    """Merkle root of a wallet set, as walletset.Root computes it."""
     level = [_leaf(w) for w in sorted(set(wallets))]
     if not level:
         return EMPTY_WALLETS_ROOT

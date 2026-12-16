@@ -40,6 +40,14 @@ func TestVisit(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(Render(""), want))
 }
 
+// wugnot and this realm are read on the network the page runs on, so the page
+// has data on mainnet as well as on the testnet.
+func TestTracksTheHomeNetwork(t *testing.T) {
+	uassert.Equal(t, footfall.HomeNetwork, tracked[0][0])
+	uassert.Equal(t, footfall.HomeNetwork, tracked[3][0])
+	uassert.Equal(t, self, tracked[3][1])
+}
+
 func TestSparkline(t *testing.T) {
 	uassert.Equal(t, "", sparkline(nil))
 	uassert.Equal(t, "▁▆▃█ 24", sparkline([]int64{10, 20, 15, 24}))

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset"
+	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
 )
 
@@ -14,8 +16,8 @@ func pair(a, b string) (root, proofA, proofB string) {
 	if b < a {
 		a, b = b, a
 	}
-	la, lb := leafHash(a), leafHash(b)
-	return hex.EncodeToString(nodeHash(la, lb)), "r" + hex.EncodeToString(lb), "l" + hex.EncodeToString(la)
+	la, lb := walletset.LeafHash(a), walletset.LeafHash(b)
+	return hex.EncodeToString(walletset.NodeHash(la, lb)), "r" + hex.EncodeToString(lb), "l" + hex.EncodeToString(la)
 }
 
 // a snapshot with organic monthly actives 2, published by the admin
@@ -159,15 +161,106 @@ func TestChallengeNamespaceOwner(cur realm, t *testing.T) {
 	uassert.True(t, s.Disputes[0].Proven)
 }
 
-// Encoding pinned to fixed vectors, the same ones collector/test_footfall.py checks.
-func TestWalletTreeVectors(t *testing.T) {
-	uassert.Equal(t, "71b1043023af8251a3ba84a48c611255d25fa374df1e3418712fe201cee86dfb", EmptyWalletsRoot)
-	uassert.True(t, checkProof("1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391", "g1e",
-		"l90131763e6481d6c43323c34099adb01aefe89acb62a786bfe0e456014623ee5"))
-	uassert.True(t, checkProof("1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391", "g1c",
-		"rff62cb11548b8e1a7cfb2093d7572b949a3eaf23b8f031d3f3fe18bb11cc28a7,"+
-			"lfff7822e267623f1ddb51327372939f09b7d5cde5f1f047234148aeed9a3f920,"+
-			"r4d190ce5c8dccac1bae7dcfee85eaede0f0058a727647fea0a787772876b7e18"))
-	// a leaf hash passed off as an inner node does not verify (domain separation)
-	uassert.False(t, checkProof("1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391", "g1e", ""))
+// The on-chain path: a root attached to a snapshot proves every counted wallet
+// through ProveCounted, for an odd-sized set built with walletset. The tree
+// itself is tested in the walletset package.
+func TestProveCountedOddTree(cur realm, t *testing.T) {
+	app := path("oddtree")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	attest(cur, app, 1, 10, 8, 6) // organicMAU = 5
+	ws := []string{"g1e", "g1a", "g1d", "g1b", "g1c"}
+	root := walletset.Root(ws)
+	AttachRoot(cross(cur), net, app, 10, root)
+	for _, w := range ws {
+		proof, ok := walletset.Proof(ws, w)
+		uassert.True(t, ok)
+		uassert.True(t, ProveCounted(net, app, 10, w, proof))
+	}
+	proof, _ := walletset.Proof(ws, "g1a")
+	uassert.False(t, ProveCounted(net, app, 10, "g1outsider", proof))
+	// the realm's empty-set root is the package's
+	uassert.Equal(t, walletset.EmptyRoot, EmptyWalletsRoot)
+}
+
+// A proof that catches a snapshot suspends every address that signed it on
+// that realm: the attestor cannot clear the proven dispute by publishing a
+// newer snapshot, and the admin must revoke the caught snapshot before it can
+// reinstate anyone.
+func TestProvenDisputeSuspendsSigners(cur realm, t *testing.T) {
+	app := path("suspend")
+	cosigner := testutils.TestAddress("cosigner")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	SetAttestor(cross(cur), cosigner, true)
+	register(cur, app)
+	SetTeam(cross(cur), net, app, alice.String())
+	attest(cur, app, 1, 10, 4, 3)
+	testing.SetRealm(testing.NewUserRealm(cosigner))
+	attest(cur, app, 1, 10, 4, 3) // identical numbers: co-signs
+	root, pa, pb := pair(alice.String(), bob.String())
+	if bob.String() < alice.String() {
+		pa = pb
+	}
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	AttachRoot(cross(cur), net, app, 10, root)
+	uassert.False(t, IsSuspended(net, app, Admin))
+
+	testing.SetRealm(testing.NewUserRealm(bot))
+	ChallengeTeamWallet(cross(cur), net, app, 10, alice.String(), pa)
+	uassert.True(t, IsSuspended(net, app, Admin))
+	uassert.True(t, IsSuspended(net, app, cosigner))
+	uassert.False(t, IsSuspended(net, app, bot))
+	// the suspension is per realm
+	uassert.False(t, IsSuspended(net, path("other-realm"), Admin))
+
+	// neither signer can publish a newer snapshot of this realm
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	uassert.AbortsContains(t, cur, "suspended from attesting this realm", func() { attest(cur, app, 11, 20, 4, 3) })
+	testing.SetRealm(testing.NewUserRealm(cosigner))
+	uassert.AbortsContains(t, cur, "suspended from attesting this realm", func() { attest(cur, app, 11, 20, 4, 3) })
+
+	// only the admin reinstates, with a reason, and only after the revoke
+	testing.SetRealm(testing.NewUserRealm(bot))
+	uassert.AbortsContains(t, cur, "caller is not owner", func() { Reinstate(cross(cur), net, app, Admin, "please") })
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	uassert.AbortsContains(t, cur, "reason must be", func() { Reinstate(cross(cur), net, app, Admin, "") })
+	uassert.AbortsContains(t, cur, "not suspended", func() { Reinstate(cross(cur), net, app, bot, "never was") })
+	uassert.AbortsContains(t, cur, "revoke the snapshot ending at block 10 first", func() {
+		Reinstate(cross(cur), net, app, Admin, "rechecked")
+	})
+	Revoke(cross(cur), net, app, 10)
+	Reinstate(cross(cur), net, app, Admin, "snapshot 10 revoked")
+	uassert.False(t, IsSuspended(net, app, Admin))
+	uassert.True(t, IsSuspended(net, app, cosigner)) // each signer is reinstated on its own
+	attest(cur, app, 11, 20, 4, 3)
+	page := Render(net + ":" + app)
+	uassert.True(t, strings.Contains(page, "**Attestor suspended**"))
+	uassert.True(t, strings.Contains(page, "when the admin reinstated it: snapshot 10 revoked"))
+	uassert.True(t, strings.Contains(page, "until the admin revokes that snapshot and reinstates it"))
+	SetAttestor(cross(cur), cosigner, false)
+}
+
+// A suspended attestor's newer snapshot, published before the proof landed on
+// an older one, does not back a payout either.
+func TestSuspendedAttestorsLatestIsNotEligible(cur realm, t *testing.T) {
+	app := path("suspendlatest")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	SetTeam(cross(cur), net, app, alice.String())
+	attest(cur, app, 1, 10, 4, 3)
+	root, pa, pb := pair(alice.String(), bob.String())
+	if bob.String() < alice.String() {
+		pa = pb
+	}
+	AttachRoot(cross(cur), net, app, 10, root)
+	attest(cur, app, 11, 20, 4, 3)
+	AttachRoot(cross(cur), net, app, 20, root)
+	ok, _ := IsEligible(net, app, 1, 0)
+	uassert.True(t, ok)
+
+	testing.SetRealm(testing.NewUserRealm(bot))
+	ChallengeTeamWallet(cross(cur), net, app, 10, alice.String(), pa)
+	ok, reason := IsEligible(net, app, 1, 0)
+	uassert.False(t, ok)
+	uassert.Equal(t, "the attestor of the snapshot ending at block 20 is suspended on this realm after a proven dispute", reason)
 }

@@ -10,12 +10,15 @@ import (
 	"gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5"
 )
 
-// tracked are the realms this page shows, as network and path.
+// tracked are the realms this page shows, as network and path. wugnot and
+// this realm are read on the network the page runs on (mainnet on gnoland-1,
+// onyx on the testnet), so the page shows data wherever it is deployed; the
+// two GnoSwap realms only exist on mainnet.
 var tracked = [][2]string{
-	{"onyx", "gno.land/r/gnoland/wugnot"},
+	{footfall.HomeNetwork, "gno.land/r/gnoland/wugnot"},
 	{"mainnet", "gno.land/r/gnoswap/router"},
 	{"mainnet", "gno.land/r/gnoswap/gns"},
-	{"mainnet", self},
+	{footfall.HomeNetwork, self},
 }
 
 // self is this realm's own path: its badge shows the usage of Visit below.

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
 )
 
@@ -152,10 +153,13 @@ func TestDismissedDisputeUnblocks(cur realm, t *testing.T) {
 	SetAttestor(cross(cur), bot, false)
 }
 
-// A dispute proven on-chain blocks the snapshot it proves wrong, but a newer
-// attested snapshot, measured again, is judged on its own.
-func TestNewerSnapshotIsJudgedOnItsOwn(cur realm, t *testing.T) {
+// A dispute proven on-chain blocks the snapshot it proves wrong, and the
+// attestor that signed it cannot measure the realm again until the admin
+// revokes that snapshot and reinstates it. A newer snapshot from another
+// attestor is judged on its own.
+func TestNewerSnapshotFromAnotherAttestor(cur realm, t *testing.T) {
 	app := path("elig-proven")
+	auditor := testutils.TestAddress("auditor")
 	testing.SetRealm(testing.NewUserRealm(Admin))
 	register(cur, app)
 	SetTeam(cross(cur), net, app, alice.String())
@@ -171,12 +175,19 @@ func TestNewerSnapshotIsJudgedOnItsOwn(cur realm, t *testing.T) {
 	uassert.False(t, ok)
 	uassert.True(t, strings.Contains(why, "proven on-chain"))
 
+	// the same attestor cannot clear it by measuring again
 	testing.SetRealm(testing.NewUserRealm(Admin))
+	uassert.AbortsContains(t, cur, "suspended from attesting this realm", func() { measure(cur, app, 11, 20, 1, 300) })
+
+	SetAttestor(cross(cur), auditor, true)
+	testing.SetRealm(testing.NewUserRealm(auditor))
 	measure(cur, app, 11, 20, 1, 300)
 	AttachRoot(cross(cur), net, app, 20, hash)
 	ok, why = eligible(app, 1, 0)
 	uassert.True(t, ok)
 	uassert.Equal(t, "organic monthly active 1, snapshot ending at block 20", why)
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	SetAttestor(cross(cur), auditor, false)
 }
 
 // A minimum of 0 skips its check: an unmeasured retention does not matter

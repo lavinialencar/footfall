@@ -1,4 +1,4 @@
-package footfall
+package walletset
 
 import (
 	"crypto/sha256"
@@ -11,7 +11,7 @@ import (
 )
 
 // Property tests for the wallets tree. buildTree is an independent,
-// straightforward implementation of the encoding in proof.gno (sorted,
+// straightforward implementation of the encoding in walletset.gno (sorted,
 // deduplicated leaves; an odd last node moves up unchanged); every proof it
 // produces must verify, and every tampered proof must not.
 
@@ -25,7 +25,7 @@ func wallets(seed string, n int) []string {
 	return out
 }
 
-func sortedUnique(in []string) []string {
+func sortedUniqueRef(in []string) []string {
 	out := make([]string, 0, len(in))
 	for _, w := range in {
 		i := 0
@@ -44,15 +44,15 @@ func sortedUnique(in []string) []string {
 
 // buildTree returns the root and, for each sorted leaf, its proof.
 func buildTree(in []string) (string, []string, []string) {
-	leaves := sortedUnique(in)
+	leaves := sortedUniqueRef(in)
 	if len(leaves) == 0 {
-		return EmptyWalletsRoot, nil, nil
+		return EmptyRoot, nil, nil
 	}
 	level := make([][]byte, len(leaves))
 	pos := make([]int, len(leaves)) // where each leaf's running node sits in the level
 	steps := make([][]string, len(leaves))
 	for i, w := range leaves {
-		level[i] = leafHash(w)
+		level[i] = LeafHash(w)
 		pos[i] = i
 	}
 	for len(level) > 1 {
@@ -62,7 +62,7 @@ func buildTree(in []string) (string, []string, []string) {
 				next = append(next, level[i])
 				continue
 			}
-			next = append(next, nodeHash(level[i], level[i+1]))
+			next = append(next, NodeHash(level[i], level[i+1]))
 		}
 		for k := range leaves {
 			p := pos[k]
@@ -87,7 +87,7 @@ func TestEveryLeafProvable1To64(t *testing.T) {
 	for n := 1; n <= 64; n++ {
 		root, leaves, proofs := buildTree(wallets("all", n))
 		for k, w := range leaves {
-			if !checkProof(root, w, proofs[k]) {
+			if !Verify(root, w, proofs[k]) {
 				t.Fatalf("n=%d: leaf %d (%s) does not verify", n, k, w)
 			}
 		}
@@ -111,26 +111,26 @@ func TestRootIgnoresOrderAndDuplicates(t *testing.T) {
 // With an odd count the last node moves up unchanged; it is never paired
 // with a copy of itself (that would let a wallet be counted twice).
 func TestOddLastNodeIsNotDuplicated(t *testing.T) {
-	ws := sortedUnique(wallets("odd", 3))
-	a, b, c := leafHash(ws[0]), leafHash(ws[1]), leafHash(ws[2])
-	want := hex.EncodeToString(nodeHash(nodeHash(a, b), c))
+	ws := sortedUniqueRef(wallets("odd", 3))
+	a, b, c := LeafHash(ws[0]), LeafHash(ws[1]), LeafHash(ws[2])
+	want := hex.EncodeToString(NodeHash(NodeHash(a, b), c))
 	root, _, proofs := buildTree(ws)
 	uassert.Equal(t, want, root)
 	// the third wallet needs one step only
 	uassert.Equal(t, 1, len(strings.Split(proofs[2], ",")))
 	// the duplicating encoding gives a different root, and its proof fails here
-	dup := hex.EncodeToString(nodeHash(nodeHash(a, b), nodeHash(c, c)))
+	dup := hex.EncodeToString(NodeHash(NodeHash(a, b), NodeHash(c, c)))
 	uassert.NotEqual(t, dup, root)
-	uassert.False(t, checkProof(root, ws[2], "r"+hex.EncodeToString(c)+",l"+hex.EncodeToString(nodeHash(a, b))))
+	uassert.False(t, Verify(root, ws[2], "r"+hex.EncodeToString(c)+",l"+hex.EncodeToString(NodeHash(a, b))))
 }
 
 // A single wallet's root is its leaf hash, proven with an empty proof.
 func TestSingleWalletTree(t *testing.T) {
 	root, leaves, proofs := buildTree([]string{"g1only"})
-	uassert.Equal(t, hex.EncodeToString(leafHash("g1only")), root)
+	uassert.Equal(t, hex.EncodeToString(LeafHash("g1only")), root)
 	uassert.Equal(t, "", proofs[0])
-	uassert.True(t, checkProof(root, leaves[0], ""))
-	uassert.False(t, checkProof(root, "g1other", ""))
+	uassert.True(t, Verify(root, leaves[0], ""))
+	uassert.False(t, Verify(root, "g1other", ""))
 }
 
 // Changing any single hex digit of any sibling breaks the proof.
@@ -145,7 +145,7 @@ func TestForgedSiblingRefused(t *testing.T) {
 			} else {
 				p[64] = '0'
 			}
-			if checkProof(root, w, string(p)) {
+			if Verify(root, w, string(p)) {
 				t.Fatalf("n=%d: forged proof for leaf %d verified", n, k)
 			}
 		}
@@ -166,7 +166,7 @@ func TestSwappedSideRefused(t *testing.T) {
 				} else {
 					alt[s] = "l" + alt[s][1:]
 				}
-				if checkProof(root, w, strings.Join(alt, ",")) {
+				if Verify(root, w, strings.Join(alt, ",")) {
 					t.Fatalf("n=%d leaf %d: step %d swapped and still verified", n, k, s)
 				}
 			}
@@ -180,11 +180,11 @@ func TestProofIsBoundToItsWallet(t *testing.T) {
 	root, leaves, proofs := buildTree(wallets("bound", 10))
 	for k := range leaves {
 		for j, w := range leaves {
-			if j != k && checkProof(root, w, proofs[k]) {
+			if j != k && Verify(root, w, proofs[k]) {
 				t.Fatalf("proof of leaf %d verified leaf %d", k, j)
 			}
 		}
-		uassert.False(t, checkProof(root, "g1outsider", proofs[k]))
+		uassert.False(t, Verify(root, "g1outsider", proofs[k]))
 	}
 }
 
@@ -198,10 +198,10 @@ func TestProofOrderAndLengthMatter(t *testing.T) {
 	for i := range steps {
 		rev[len(steps)-1-i] = steps[i]
 	}
-	uassert.False(t, checkProof(root, w, strings.Join(rev, ",")))
-	uassert.False(t, checkProof(root, w, strings.Join(steps[:len(steps)-1], ",")))
-	uassert.False(t, checkProof(root, w, p+","+steps[0]))
-	uassert.False(t, checkProof(root, w, p+","))
+	uassert.False(t, Verify(root, w, strings.Join(rev, ",")))
+	uassert.False(t, Verify(root, w, strings.Join(steps[:len(steps)-1], ",")))
+	uassert.False(t, Verify(root, w, p+","+steps[0]))
+	uassert.False(t, Verify(root, w, p+","))
 }
 
 // Malformed steps are refused before any hashing: wrong side letter,
@@ -209,33 +209,67 @@ func TestProofOrderAndLengthMatter(t *testing.T) {
 func TestMalformedProofRefused(t *testing.T) {
 	root, leaves, proofs := buildTree(wallets("bad", 4))
 	w, p := leaves[0], proofs[0]
-	uassert.True(t, checkProof(root, w, p))
-	uassert.False(t, checkProof(root, w, "x"+p[1:]))
-	uassert.False(t, checkProof(root, w, p[:1]+strings.ToUpper(p[1:65])+p[65:]))
-	uassert.False(t, checkProof(root, w, p[:64]+p[65:]))
-	long := strings.TrimSuffix(strings.Repeat("r"+strings.Repeat("0", 64)+",", maxProofSteps+1), ",")
-	uassert.False(t, checkProof(root, w, long))
+	uassert.True(t, Verify(root, w, p))
+	uassert.False(t, Verify(root, w, "x"+p[1:]))
+	uassert.False(t, Verify(root, w, p[:1]+strings.ToUpper(p[1:65])+p[65:]))
+	uassert.False(t, Verify(root, w, p[:64]+p[65:]))
+	long := strings.TrimSuffix(strings.Repeat("r"+strings.Repeat("0", 64)+",", MaxProofSteps+1), ",")
+	uassert.False(t, Verify(root, w, long))
 }
 
 // The empty set has its own root, which no wallet can be proven against.
 func TestEmptyRootProvesNothing(t *testing.T) {
 	root, leaves, _ := buildTree(nil)
-	uassert.Equal(t, EmptyWalletsRoot, root)
+	uassert.Equal(t, EmptyRoot, root)
 	uassert.Equal(t, 0, len(leaves))
-	uassert.False(t, checkProof(root, "g1anyone", ""))
+	uassert.False(t, Verify(root, "g1anyone", ""))
 }
 
-// The on-chain path: a root attached to a snapshot proves every counted wallet
-// through ProveCounted, for an odd-sized set.
-func TestProveCountedOddTree(cur realm, t *testing.T) {
-	app := path("oddtree")
-	testing.SetRealm(testing.NewUserRealm(Admin))
-	register(cur, app)
-	attest(cur, app, 1, 10, 8, 6) // organicMAU = 5
-	root, leaves, proofs := buildTree(wallets("onchain", 5))
-	AttachRoot(cross(cur), net, app, 10, root)
-	for k, w := range leaves {
-		uassert.True(t, ProveCounted(net, app, 10, w, proofs[k]))
+
+// Encoding pinned to fixed vectors, the same ones collector/test_footfall.py checks.
+func TestWalletTreeVectors(t *testing.T) {
+	uassert.Equal(t, "71b1043023af8251a3ba84a48c611255d25fa374df1e3418712fe201cee86dfb", EmptyRoot)
+	uassert.True(t, Verify("1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391", "g1e",
+		"l90131763e6481d6c43323c34099adb01aefe89acb62a786bfe0e456014623ee5"))
+	uassert.True(t, Verify("1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391", "g1c",
+		"rff62cb11548b8e1a7cfb2093d7572b949a3eaf23b8f031d3f3fe18bb11cc28a7,"+
+			"lfff7822e267623f1ddb51327372939f09b7d5cde5f1f047234148aeed9a3f920,"+
+			"r4d190ce5c8dccac1bae7dcfee85eaede0f0058a727647fea0a787772876b7e18"))
+	// a leaf hash passed off as an inner node does not verify (domain separation)
+	uassert.False(t, Verify("1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391", "g1e", ""))
+}
+
+// Root and Proof, the builders other realms can call, agree with the
+// independent buildTree above for every tree from 0 to 40 wallets.
+func TestRootAndProofMatchReference(t *testing.T) {
+	for n := 0; n <= 40; n++ {
+		ws := wallets("builder", n)
+		root, leaves, proofs := buildTree(ws)
+		uassert.Equal(t, root, Root(ws))
+		for k, w := range leaves {
+			p, ok := Proof(ws, w)
+			uassert.True(t, ok)
+			uassert.Equal(t, proofs[k], p)
+		}
+		_, ok := Proof(ws, "g1outsider")
+		uassert.False(t, ok)
 	}
-	uassert.False(t, ProveCounted(net, app, 10, "g1outsider", proofs[0]))
+}
+
+// ParseProof reads sides and siblings, and refuses what Verify refuses.
+func TestParseProof(t *testing.T) {
+	steps, ok := ParseProof("")
+	uassert.True(t, ok)
+	uassert.Equal(t, 0, len(steps))
+	sib := strings.Repeat("ab", 32)
+	steps, ok = ParseProof("l" + sib + ",r" + sib)
+	uassert.True(t, ok)
+	uassert.Equal(t, 2, len(steps))
+	uassert.True(t, steps[0].Left)
+	uassert.False(t, steps[1].Left)
+	uassert.Equal(t, sib, hex.EncodeToString(steps[1].Sibling))
+	for _, bad := range []string{"x" + sib, "l" + sib[:63], "l" + strings.ToUpper(sib), "l" + sib + ",", ","} {
+		_, ok = ParseProof(bad)
+		uassert.False(t, ok)
+	}
 }
