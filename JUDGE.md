@@ -13,6 +13,7 @@ Every row points to code, a test or something live you can open. Code links are 
 | Registry on mainnet (v5, 28 realms: 12 mainnet, 16 Onyx) | [gno.land/r/g1gd6l…/footfall/v5](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5) |
 | Grants realm on mainnet | [gno.land/r/g1gd6l…/footfall/grants](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants) |
 | Badge inside another realm, mainnet | [gno.land/r/g1gd6l…/footfall/example](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example) |
+| `IsEligible` answering live on mainnet | [wbubble: true, 36 organic monthly actives, wallets root attached](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5$help&func=IsEligible&network=mainnet&path=gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/wbubble&minOrganicMAU=1&minRetentionPermille=0), same for bubblerumble6 (20) |
 | Live site | [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) |
 | Registry on Onyx (v4, 28 realms, 77 snapshots) | [onyx.testnets.gno.land/r/g1gd6l…/footfall/v4](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4) |
 | Demo video, 2:24 | [youtu.be/fFFDkpK-MR4](https://youtu.be/fFFDkpK-MR4) |
