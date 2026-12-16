@@ -37,7 +37,6 @@ const (
 	maxTeam     = 20
 	maxDisputes = 10
 	maxConfirms = 20
-	maxProjects = 500
 	maxPerOwner = 10 // realms a namespace owner can register without an attestor
 	// minSelfGap is how many blocks a self-reported snapshot must cover past the
 	// previous one, so an owner cannot flood the history with tiny ranges
@@ -56,6 +55,7 @@ const (
 	EventCoAttested   = "FootfallCoAttested"
 	EventDismissed    = "FootfallDismissed"
 	EventUnregistered = "FootfallUnregistered"
+	EventCapSet       = "FootfallCapSet"
 )
 
 // Objection is a public dispute filed against a snapshot.
@@ -66,6 +66,7 @@ type Objection struct {
 	Dismissed     bool // set by the admin, with a public reason; the objection stays visible
 	DismissReason string
 	Proven        bool // filed by ChallengeTeamWallet after a proof checked here; cannot be dismissed
+	ByAttestor    bool // filed by an attestor; with Proven, the only kind that blocks IsEligible
 }
 
 // Snapshot is one measurement of a realm over a block range.
@@ -94,6 +95,7 @@ type Snapshot struct {
 	Confirmed    []address // wallets that say they recomputed it and got the same hash
 	CoAttestors  []address // other attestors that published the identical snapshot
 	WalletsRoot  string    // Merkle root of the organic monthly-active wallets, see AttachRoot; "" if none
+	AttestedAt   int64     // block height on this chain when it was published
 }
 
 // Project is a registered realm on a network, with its team and history.
@@ -106,6 +108,7 @@ type Project struct {
 	TeamBy     address
 	Snapshots  []Snapshot
 	Hidden     string // non-empty: the admin hid it from the leaderboard, for this reason
+	ByOwner    bool   // registered by its namespace owner or itself, so it counts toward the owner caps
 }
 
 // Key is how a project is addressed: "network:path".
@@ -114,7 +117,14 @@ func (p *Project) Key() string { return p.Network + ":" + p.Path }
 var (
 	projects  avl.Tree // "network:path" -> *Project
 	attestors avl.Tree // address string -> true
+	owned     avl.Tree // registrant address -> int: realms it registered without being an attestor
 	admin     = ownable.NewWithAddress(Admin)
+
+	// ownerCap is how many realms namespace owners can register in total.
+	// Attestors are not counted and never blocked, so filling the owner slots
+	// with paths that do not exist cannot close the registry. Admin can raise it.
+	ownerCap   = 500
+	ownerTotal = 0
 )
 
 // Register adds a realm to Footfall. Attestors can register any realm. On the
@@ -137,17 +147,23 @@ func Register(cur realm, network, path string) {
 	if projects.Has(k) {
 		panic("already registered: " + k)
 	}
-	if !IsAttestor(caller) && registeredBy(caller) >= maxPerOwner {
-		panic("a namespace owner can register at most 10 realms")
-	}
-	if projects.Size() >= maxProjects {
-		panic("registry is full")
+	byOwner := !IsAttestor(caller)
+	if byOwner {
+		if ownedBy(caller) >= maxPerOwner {
+			panic("a namespace owner can register at most 10 realms")
+		}
+		if ownerTotal >= ownerCap {
+			panic("the slots for realms registered by their owners are full: ask an attestor to register it")
+		}
+		owned.Set(caller.String(), ownedBy(caller)+1)
+		ownerTotal++
 	}
 	projects.Set(k, &Project{
 		Network:    network,
 		Path:       path,
 		Registrant: caller,
 		Height:     runtime.ChainHeight(),
+		ByOwner:    byOwner,
 	})
 	chain.Emit(EventRegistered, "key", k, "by", caller.String())
 }
@@ -298,7 +314,8 @@ func Attest(
 		panic("dataHash must be 64 lowercase hex characters")
 	}
 
-	p.Snapshots = insertByHeight(p.Snapshots, Snapshot{
+	var at int
+	p.Snapshots, at = insertByHeight(p.Snapshots, Snapshot{
 		FromHeight:   fromHeight,
 		ToHeight:     toHeight,
 		Date:         date,
@@ -317,9 +334,10 @@ func Attest(
 		Team:         p.Team,
 		Attestor:     caller,
 		SelfReported: self,
+		AttestedAt:   runtime.ChainHeight(),
 	})
 	if len(p.Snapshots) > MaxSnapshots {
-		p.Snapshots = evictOldest(p.Snapshots)
+		p.Snapshots = evictOldest(p.Snapshots, at)
 	}
 	chain.Emit(EventAttested,
 		"key", p.Key(),
@@ -331,7 +349,11 @@ func Attest(
 }
 
 // Dispute files a public objection to the snapshot of a realm that ends at
-// toHeight. Anyone can dispute; the objection shows on the realm's page.
+// toHeight. Anyone can dispute, and every objection shows on the realm's page.
+// Only a dispute filed by an attestor, or one proven on-chain with
+// ChallengeTeamWallet, makes IsEligible answer false: a free-text dispute
+// from any address cannot veto a payout, so it cannot be used to grief one.
+// Up to 10 open free-text disputes per snapshot; attestors are never capped.
 func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
@@ -340,8 +362,9 @@ func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 		panic("reason must be 1 to 200 characters, no markdown or links")
 	}
 	i := snapshotIndex(p, toHeight)
-	if activeDisputes(p.Snapshots[i]) >= maxDisputes {
-		panic("too many open disputes on this snapshot")
+	byAttestor := IsAttestor(caller)
+	if !byAttestor && openPlainDisputes(p.Snapshots[i]) >= maxDisputes {
+		panic("too many open disputes on this snapshot: an attestor or a proof (ChallengeTeamWallet) can still dispute it")
 	}
 	for _, d := range p.Snapshots[i].Disputes {
 		if d.By == caller {
@@ -349,7 +372,7 @@ func Dispute(cur realm, network, path string, toHeight int64, reason string) {
 		}
 	}
 	p.Snapshots[i].Disputes = append(p.Snapshots[i].Disputes, Objection{
-		By: caller, Height: runtime.ChainHeight(), Reason: reason,
+		By: caller, Height: runtime.ChainHeight(), Reason: reason, ByAttestor: byAttestor,
 	})
 	chain.Emit(EventDisputed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "by", caller.String())
 }
@@ -421,8 +444,30 @@ func Unregister(cur realm, network, path string) {
 		panic("this realm has published snapshots: use Hide instead")
 	}
 	projects.Remove(k)
+	if p.ByOwner {
+		if n := ownedBy(p.Registrant); n > 1 {
+			owned.Set(p.Registrant.String(), n-1)
+		} else {
+			owned.Remove(p.Registrant.String())
+		}
+		ownerTotal--
+	}
 	chain.Emit(EventUnregistered, "key", k)
 }
+
+// SetOwnerCap sets how many realms namespace owners can register in total.
+// Attestors are not counted. Admin only.
+func SetOwnerCap(cur realm, n int) {
+	admin.AssertOwnedBy(cur.Previous().Address())
+	if n < ownerTotal {
+		panic("the cap cannot go below the " + strconv.Itoa(ownerTotal) + " realms owners already registered")
+	}
+	ownerCap = n
+	chain.Emit(EventCapSet, "ownerCap", strconv.Itoa(n))
+}
+
+// OwnerSlots returns how many realms namespace owners registered, and the cap.
+func OwnerSlots() (used, limit int) { return ownerTotal, ownerCap }
 
 // DismissDispute marks one objection as dismissed, with a public reason, so
 // that spam cannot fill the open-dispute slots of a snapshot. The objection
@@ -446,10 +491,35 @@ func DismissDispute(cur realm, network, path string, toHeight int64, index int, 
 	chain.Emit(EventDismissed, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "index", strconv.Itoa(index))
 }
 
+// activeDisputes counts the objections the admin has not dismissed.
 func activeDisputes(s Snapshot) int {
 	n := 0
 	for _, d := range s.Disputes {
 		if !d.Dismissed {
+			n++
+		}
+	}
+	return n
+}
+
+// blockingDisputes counts the open objections that stop a payout: the ones
+// filed by an attestor and the ones proven on-chain.
+func blockingDisputes(s Snapshot) int {
+	n := 0
+	for _, d := range s.Disputes {
+		if !d.Dismissed && (d.Proven || d.ByAttestor) {
+			n++
+		}
+	}
+	return n
+}
+
+// openPlainDisputes counts the open free-text objections from non-attestors,
+// the only kind the per-snapshot cap applies to.
+func openPlainDisputes(s Snapshot) int {
+	n := 0
+	for _, d := range s.Disputes {
+		if !d.Dismissed && !d.Proven && !d.ByAttestor {
 			n++
 		}
 	}
@@ -597,10 +667,16 @@ func BadgeOn(network, path string) string {
 // reads the latest snapshot published by an attestor and refuses when:
 //   - the realm is not registered, or the admin hid it;
 //   - no attestor has measured it (self-reported numbers never qualify);
-//   - that snapshot has an open dispute, until the admin dismisses it with a
-//     public reason or revokes the snapshot;
-//   - the team is not declared, so organic users are unknown;
-//   - organic monthly actives or week-1 retention are below the minimums.
+//   - that snapshot has an open dispute filed by an attestor (until the admin
+//     dismisses it with a public reason) or one proven on-chain with
+//     ChallengeTeamWallet (until the snapshot is revoked or a newer one is
+//     attested). Free-text disputes from other addresses show on the page
+//     but do not block, so nobody can veto a payout for free;
+//   - organic numbers were not measured: a realm in a named namespace with no
+//     declared team (in an address namespace the owner always counts as team);
+//   - organic monthly actives or week-1 retention are below the minimums;
+//   - no wallets root is attached (AttachRoot), so nobody could challenge the
+//     wallets counted.
 //
 // A minimum of 0 skips that check. The reason is plain text, safe to show.
 func IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64) (bool, string) {
@@ -620,8 +696,9 @@ func IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64)
 		return false, "no snapshot yet"
 	}
 	to := strconv.FormatInt(s.ToHeight, 10)
-	if n := activeDisputes(s); n > 0 {
-		return false, "the snapshot ending at block " + to + " has " + strconv.Itoa(n) + " open dispute(s)"
+	if n := blockingDisputes(s); n > 0 {
+		return false, "the snapshot ending at block " + to + " has " + strconv.Itoa(n) +
+			" open dispute(s) from an attestor or proven on-chain"
 	}
 	if s.OrganicMAU == NA {
 		return false, "team not declared, so organic users are unknown"
@@ -639,14 +716,29 @@ func IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64)
 				" is below " + fmtPermille(minRetentionPermille)
 		}
 	}
+	if s.WalletsRoot == "" {
+		return false, "no wallets root attached to the snapshot ending at block " + to +
+			", so the counted wallets cannot be challenged"
+	}
 	return true, "organic monthly active " + strconv.FormatInt(s.OrganicMAU, 10) +
 		", snapshot ending at block " + to
+}
+
+// LatestAttested returns the newest snapshot of a realm published by an
+// attestor and not revoked: the one IsEligible judges.
+func LatestAttested(network, path string) (Snapshot, bool) {
+	v := projects.Get(network + ":" + path)
+	if v == nil {
+		return Snapshot{}, false
+	}
+	return latestFrom(v.(*Project), false)
 }
 
 // OrganicSummary returns the latest attested snapshot of a realm as one line
 // of key=value fields, for realms and scripts that read Footfall:
 // to=<block> date=<day> organicMAU=<n> organicUsers=<n> retentionW1=<permille>
-// openDisputes=<n> confirmations=<n>. NA is -1. Empty if nothing is attested.
+// openDisputes=<n> blockingDisputes=<n> confirmations=<n> root=<yes|no>.
+// NA is -1. Empty if nothing is attested.
 func OrganicSummary(network, path string) string {
 	v := projects.Get(network + ":" + path)
 	if v == nil {
@@ -662,7 +754,9 @@ func OrganicSummary(network, path string) string {
 		" organicUsers=" + strconv.FormatInt(s.OrganicUsers, 10) +
 		" retentionW1=" + strconv.FormatInt(s.RetentionW1, 10) +
 		" openDisputes=" + strconv.Itoa(activeDisputes(s)) +
-		" confirmations=" + strconv.Itoa(len(s.Confirmed))
+		" blockingDisputes=" + strconv.Itoa(blockingDisputes(s)) +
+		" confirmations=" + strconv.Itoa(len(s.Confirmed)) +
+		" root=" + yesNo(s.WalletsRoot != "")
 }
 
 // Count returns how many realms are registered.
@@ -692,8 +786,9 @@ func latestFrom(p *Project, includeSelf bool) (Snapshot, bool) {
 }
 
 // insertByHeight keeps the history ordered by end height, so an attested
-// snapshot can land below a newer self-reported one.
-func insertByHeight(list []Snapshot, s Snapshot) []Snapshot {
+// snapshot can land below a newer self-reported one. It returns the index
+// the snapshot landed at.
+func insertByHeight(list []Snapshot, s Snapshot) ([]Snapshot, int) {
 	i := len(list)
 	for i > 0 && list[i-1].ToHeight > s.ToHeight {
 		i--
@@ -701,19 +796,35 @@ func insertByHeight(list []Snapshot, s Snapshot) []Snapshot {
 	list = append(list, Snapshot{})
 	copy(list[i+1:], list[i:])
 	list[i] = s
-	return list
+	return list, i
 }
 
 // evictOldest drops the oldest snapshot that has no open dispute, so filling
-// the history can never erase an objection. Only when every snapshot is
-// disputed does the oldest one go.
-func evictOldest(list []Snapshot) []Snapshot {
+// the history can never erase an objection. Only when every other snapshot is
+// disputed does the oldest one go. The snapshot just inserted, at keep, is
+// never the one dropped, so disputing every old snapshot cannot freeze a realm.
+func evictOldest(list []Snapshot, keep int) []Snapshot {
+	drop := -1
 	for i := range list {
-		if activeDisputes(list[i]) == 0 {
-			return append(list[:i:i], list[i+1:]...)
+		if i != keep && activeDisputes(list[i]) == 0 {
+			drop = i
+			break
 		}
 	}
-	return list[1:]
+	if drop < 0 {
+		drop = 0
+		if keep == 0 {
+			drop = 1
+		}
+	}
+	return append(list[:drop:drop], list[drop+1:]...)
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
 }
 
 func snapshotIndex(p *Project, toHeight int64) int {
@@ -752,15 +863,13 @@ func attestedOnce(p *Project) bool {
 	return false
 }
 
-func registeredBy(addr address) int {
-	n := 0
-	projects.Iterate("", "", func(_ string, v any) bool {
-		if v.(*Project).Registrant == addr {
-			n++
-		}
-		return false
-	})
-	return n
+// ownedBy returns how many realms addr registered as a namespace owner.
+func ownedBy(addr address) int {
+	v := owned.Get(addr.String())
+	if v == nil {
+		return 0
+	}
+	return v.(int)
 }
 
 // namespaceAddress returns the address that owns an address namespace

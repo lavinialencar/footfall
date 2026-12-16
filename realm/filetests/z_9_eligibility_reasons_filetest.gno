@@ -25,6 +25,8 @@ func main(cur realm) {
 	println(footfall.IsEligible("onyx", "gno.land/r/demo/app", 10, 0))
 	println(footfall.IsEligible("onyx", "gno.land/r/demo/app", 5, 200))
 	println(footfall.IsEligible("onyx", "gno.land/r/demo/app", 5, 0))
+	footfall.AttachRoot(cross(cur), "onyx", "gno.land/r/demo/app", 20, hash)
+	println(footfall.IsEligible("onyx", "gno.land/r/demo/app", 5, 0))
 	footfall.Revoke(cross(cur), "onyx", "gno.land/r/demo/app", 20)
 	println(footfall.IsEligible("onyx", "gno.land/r/demo/app", 0, 0))
 	footfall.Hide(cross(cur), "onyx", "gno.land/r/demo/app", "registered by mistake")
@@ -37,6 +39,7 @@ func main(cur realm) {
 // false team not declared, so organic users are unknown
 // false organic monthly active 6 is below 10
 // false week-1 retention is not measured yet
+// false no wallets root attached to the snapshot ending at block 20, so the counted wallets cannot be challenged
 // true organic monthly active 6, snapshot ending at block 20
 // false team not declared, so organic users are unknown
 // false hidden from the leaderboard: registered by mistake

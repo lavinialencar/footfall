@@ -69,7 +69,7 @@ func main(cur realm) {
 // |---|---|---|---|---|---|---|
 // | 2026-12-15 | 1 to 10 | 9 | 6 | 25.0% | 0 | 1 |
 //
-// **Disputed** (2026-12-15) by `g1w3jhxapjta047h6lta047h6lta047h6l4mfnm7`: www\.example\.com \~\~x\~\~ \_y\_
+// **Disputed** (2026-12-15) by `g1w3jhxapjta047h6lta047h6lta047h6l4mfnm7`: www\.example\.com \~\~x\~\~ \_y\_. Shown here; an attestor checks it.
 //
 // ## Verify
 //

@@ -2,11 +2,14 @@
 // backs. It is the reference consumer of footfall.IsEligible: a round sets
 // minimums for organic monthly actives and week-1 retention, the admin enters
 // realms with the wallet each one is paid to, and a claim pays only if, at
-// the moment of the claim, the realm's latest attested snapshot meets the
-// minimums and has no open dispute.
+// the moment of the claim, the realm's latest attested snapshot was published
+// after the round opened, meets the minimums, carries a wallets root and has
+// no dispute from an attestor or proven on-chain.
 //
-// Footfall decides; this realm holds GNOT and asks. Anyone can fund a round
-// by sending ugnot to this realm's package address.
+// Footfall decides; this realm holds GNOT and asks. Anyone can send ugnot to
+// this realm's package address; the admin then reserves part of it for a
+// round with Fund. Each round pays only from its own reserve, and Withdraw
+// can only take what no round reserved.
 package grants
 
 import (
@@ -28,6 +31,7 @@ const (
 	EventEntered     = "GrantsEntered"
 	EventPaid        = "GrantsPaid"
 	EventWithdrawn   = "GrantsWithdrawn"
+	EventFunded      = "GrantsFunded"
 )
 
 // Round is one prize program with its own bar and prize.
@@ -37,6 +41,8 @@ type Round struct {
 	MinOrganicMAU        int64
 	MinRetentionPermille int64
 	Prize                int64 // ugnot paid to each realm that qualifies
+	Budget               int64 // ugnot reserved for this round and not paid yet
+	OpenedAt             int64 // block height; only snapshots published after it count
 	Open                 bool
 	Entries              avl.Tree // "network:path" -> *Entry
 }
@@ -52,9 +58,10 @@ type Entry struct {
 }
 
 var (
-	rounds avl.Tree // zero-padded id -> *Round
-	nextID = 1
-	admin  = ownable.NewWithAddress(footfall.Admin)
+	rounds   avl.Tree // zero-padded id -> *Round
+	nextID   = 1
+	reserved int64 // sum of every round's Budget
+	admin    = ownable.NewWithAddress(footfall.Admin)
 )
 
 func roundKey(id int) string {
@@ -96,16 +103,63 @@ func OpenRound(cur realm, name string, minOrganicMAU, minRetentionPermille, priz
 	rounds.Set(roundKey(id), &Round{
 		ID: id, Name: name, MinOrganicMAU: minOrganicMAU,
 		MinRetentionPermille: minRetentionPermille, Prize: prize, Open: true,
+		OpenedAt: runtime.ChainHeight(),
 	})
 	chain.Emit(EventRoundOpened, "round", strconv.Itoa(id), "prize", strconv.FormatInt(prize, 10))
 	return id
 }
 
-// CloseRound stops claims in a round. Admin only.
+// Fund reserves amount ugnot of this realm's free balance for a round.
+// Admin only. Send the GNOT to this realm's package address first.
+func Fund(cur realm, id int, amount int64) {
+	admin.AssertOwnedBy(cur.Previous().Address())
+	r := mustRound(id)
+	if !r.Open {
+		panic("round is closed")
+	}
+	if amount <= 0 {
+		panic("amount must be positive")
+	}
+	if amount > free(cur) {
+		panic("not enough unreserved GNOT in the grants realm: send ugnot to its address first")
+	}
+	r.Budget += amount
+	reserved += amount
+	chain.Emit(EventFunded, "round", strconv.Itoa(id), "ugnot", strconv.FormatInt(amount, 10))
+}
+
+// free is the realm's ugnot balance that no round has reserved.
+func free(cur realm) int64 {
+	return banker.NewReadonlyBanker().GetCoins(cur.Address()).AmountOf("ugnot") - reserved
+}
+
+// CloseRound stops claims in a round and releases what is left of its
+// reserve. Admin only.
 func CloseRound(cur realm, id int) {
 	admin.AssertOwnedBy(cur.Previous().Address())
-	mustRound(id).Open = false
+	r := mustRound(id)
+	r.Open = false
+	reserved -= r.Budget
+	r.Budget = 0
 	chain.Emit(EventRoundClosed, "round", strconv.Itoa(id))
+}
+
+// fresh tells whether a snapshot measures usage after a round opened. On this
+// chain the snapshot's own range must end after the opening block; heights of
+// another network cannot be compared, so there it must have been published
+// after the round opened.
+func fresh(s footfall.Snapshot, network string, openedAt int64) bool {
+	if network == footfall.HomeNetwork {
+		return s.ToHeight > openedAt
+	}
+	return s.AttestedAt > openedAt
+}
+
+// TransferAdmin hands the grants admin role to another address. Admin only.
+func TransferAdmin(cur realm, newAdmin address) {
+	if err := admin.TransferOwnership(0, cur, newAdmin); err != nil {
+		panic(err)
+	}
 }
 
 // Enter adds a realm to a round with the wallet its prize goes to. The realm
@@ -143,6 +197,10 @@ func Check(id int, network, path string) (bool, string) {
 	if !r.Open {
 		return false, "round is closed"
 	}
+	if s, ok := footfall.LatestAttested(network, path); ok && !fresh(s, network, r.OpenedAt) {
+		return false, "the latest attested snapshot is older than this round, which opened at block " +
+			strconv.FormatInt(r.OpenedAt, 10) + ": wait for a new measurement"
+	}
 	return footfall.IsEligible(network, path, r.MinOrganicMAU, r.MinRetentionPermille)
 }
 
@@ -166,25 +224,30 @@ func Claim(cur realm, id int, network, path string) {
 	if !ok {
 		panic("not eligible: " + why)
 	}
-	here := cur.Address()
-	bk := banker.NewBanker(banker.BankerTypeRealmSend, cur)
-	if bk.GetCoins(here).AmountOf("ugnot") < r.Prize {
-		panic("not enough GNOT in the grants realm for this prize")
+	if r.Budget < r.Prize {
+		panic("this round's reserve is used up: the admin funds it with Fund")
 	}
 	e.Paid = true
 	e.PaidAt = runtime.ChainHeight()
 	e.PaidWith = why
-	bk.SendCoins(here, e.Payout, chain.Coins{{"ugnot", r.Prize}})
+	r.Budget -= r.Prize
+	reserved -= r.Prize
+	bk := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	bk.SendCoins(cur.Address(), e.Payout, chain.Coins{{"ugnot", r.Prize}})
 	chain.Emit(EventPaid, "round", strconv.Itoa(id), "key", k, "to", e.Payout.String(),
 		"ugnot", strconv.FormatInt(r.Prize, 10))
 }
 
-// Withdraw sends unclaimed GNOT back to the admin. Admin only.
+// Withdraw sends GNOT that no round reserved back to the admin. Prize money
+// promised to an open round stays put. Admin only.
 func Withdraw(cur realm, amount int64) {
 	caller := cur.Previous().Address()
 	admin.AssertOwnedBy(caller)
 	if amount <= 0 {
 		panic("amount must be positive")
+	}
+	if amount > free(cur) {
+		panic("that would take GNOT reserved for a round")
 	}
 	bk := banker.NewBanker(banker.BankerTypeRealmSend, cur)
 	bk.SendCoins(cur.Address(), caller, chain.Coins{{"ugnot", amount}})
@@ -207,20 +270,21 @@ func Render(path string) string {
 		return b.String()
 	}
 	b.WriteString("# Footfall grants\n\n")
-	b.WriteString("Builder prizes paid only to realms whose usage Footfall backs: an attestor measured them, ")
-	b.WriteString("the team is declared, nobody disputes the numbers, and organic users clear the bar.\n\n")
+	b.WriteString("Builder prizes paid only to realms whose usage Footfall backs: an attestor measured them after the round opened, ")
+	b.WriteString("organic users clear the bar, the counted wallets are committed on-chain, and no attestor or on-chain proof disputes the numbers. ")
+	b.WriteString("Each round pays only from its own reserve.\n\n")
 	if rounds.Size() == 0 {
 		b.WriteString("No rounds yet.\n")
 		return b.String()
 	}
-	b.WriteString("| Round | Name | Min organic monthly active | Min week-1 retention | Prize (ugnot) | Open |\n")
-	b.WriteString("|---|---|---|---|---|---|\n")
+	b.WriteString("| Round | Name | Min organic monthly active | Min week-1 retention | Prize (ugnot) | Reserve left (ugnot) | Open |\n")
+	b.WriteString("|---|---|---|---|---|---|---|\n")
 	rounds.Iterate("", "", func(_ string, v any) bool {
 		r := v.(*Round)
 		id := strconv.Itoa(r.ID)
 		b.WriteString("| [" + id + "](:round/" + id + ") | " + r.Name + " | " +
 			strconv.FormatInt(r.MinOrganicMAU, 10) + " | " + strconv.FormatInt(r.MinRetentionPermille, 10) +
-			" permille | " + strconv.FormatInt(r.Prize, 10) + " | " + strconv.FormatBool(r.Open) + " |\n")
+			" permille | " + strconv.FormatInt(r.Prize, 10) + " | " + strconv.FormatInt(r.Budget, 10) + " | " + strconv.FormatBool(r.Open) + " |\n")
 		return false
 	})
 	return b.String()
@@ -239,7 +303,12 @@ func renderRound(b *strings.Builder, r *Round) {
 		if e.Paid {
 			paid = "at block " + strconv.FormatInt(e.PaidAt, 10)
 		}
-		_, why := footfall.IsEligible(e.Network, e.Path, r.MinOrganicMAU, r.MinRetentionPermille)
+		var why string
+		if e.Paid {
+			_, why = footfall.IsEligible(e.Network, e.Path, r.MinOrganicMAU, r.MinRetentionPermille)
+		} else {
+			_, why = Check(r.ID, e.Network, e.Path)
+		}
 		b.WriteString("| `" + e.Path + "` | " + e.Network + " | " + paid + " | " + why + " |\n")
 		return false
 	})

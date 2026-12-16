@@ -617,6 +617,9 @@ func TestIsEligible(cur realm, t *testing.T) {
 
 	SetTeam(cross(cur), net, app, bob.String())
 	attest(cur, app, 11, 20, 30, 25) // organic monthly active 24, retention 42.0%
+	_, why = IsEligible(net, app, 20, 400)
+	uassert.Equal(t, "no wallets root attached to the snapshot ending at block 20, so the counted wallets cannot be challenged", why)
+	AttachRoot(cross(cur), net, app, 20, hash)
 	ok, why = IsEligible(net, app, 20, 400)
 	uassert.True(t, ok, why)
 	uassert.Equal(t, "organic monthly active 24, snapshot ending at block 20", why)
@@ -624,17 +627,21 @@ func TestIsEligible(cur realm, t *testing.T) {
 	uassert.Equal(t, "organic monthly active 24 is below 30", why)
 	_, why = IsEligible(net, app, 0, 500)
 	uassert.Equal(t, "week-1 retention 42.0% is below 50.0%", why)
-	uassert.Equal(t, "to=20 date=2026-12-15 organicMAU=24 organicUsers=29 retentionW1=420 openDisputes=0 confirmations=0",
+	uassert.Equal(t, "to=20 date=2026-12-15 organicMAU=24 organicUsers=29 retentionW1=420 openDisputes=0 blockingDisputes=0 confirmations=0 root=yes",
 		OrganicSummary(net, app))
 
-	// an open dispute blocks it until the admin dismisses it in public
+	// a dispute from any address is shown but does not block
 	testing.SetRealm(testing.NewUserRealm(alice))
 	Dispute(cross(cur), net, app, 20, "recount differs")
+	ok, _ = IsEligible(net, app, 0, 0)
+	uassert.True(t, ok)
+	// one from an attestor blocks it until the admin dismisses it in public
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	Dispute(cross(cur), net, app, 20, "verify gives another hash")
 	ok, why = IsEligible(net, app, 0, 0)
 	uassert.False(t, ok)
-	uassert.Equal(t, "the snapshot ending at block 20 has 1 open dispute(s)", why)
-	testing.SetRealm(testing.NewUserRealm(Admin))
-	DismissDispute(cross(cur), net, app, 20, 0, "recount used another range")
+	uassert.Equal(t, "the snapshot ending at block 20 has 1 open dispute(s) from an attestor or proven on-chain", why)
+	DismissDispute(cross(cur), net, app, 20, 1, "recount used another range")
 	ok, _ = IsEligible(net, app, 0, 0)
 	uassert.True(t, ok)
 

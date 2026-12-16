@@ -36,18 +36,24 @@ const (
 var EmptyWalletsRoot = sumHex([]byte("footfall-wallets-v1:empty"))
 
 // AttachRoot records the Merkle root of the wallets a snapshot counted as
-// organic monthly actives. Only the address that published the snapshot can
-// attach it, once, and only when organic numbers were measured.
+// organic monthly actives. The address that published the snapshot, or an
+// attestor that co-signed it, can attach it once, and only when organic
+// numbers were measured. A co-signer that computed a different root is
+// refused, so two attestors cannot commit the same numbers to two wallet sets.
+// IsEligible refuses a snapshot without a root.
 func AttachRoot(cur realm, network, path string, toHeight int64, root string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
 	i := snapshotIndex(p, toHeight)
 	s := p.Snapshots[i]
-	if caller != s.Attestor {
-		panic("only the address that published this snapshot can attach its wallets root")
+	if caller != s.Attestor && !hasAddress(s.CoAttestors, caller) {
+		panic("only the address that published this snapshot, or a co-signer, can attach its wallets root")
 	}
 	if s.Revoked {
 		panic("this snapshot was revoked")
+	}
+	if s.WalletsRoot != "" && s.WalletsRoot != root {
+		panic("differs from the wallets root already attached: run verify, then file a Dispute")
 	}
 	if s.WalletsRoot != "" {
 		panic("this snapshot already has a wallets root")
@@ -65,7 +71,8 @@ func AttachRoot(cur realm, network, path string, toHeight int64, root string) {
 	chain.Emit(EventRootAttached, "key", p.Key(), "to", strconv.FormatInt(toHeight, 10), "root", root)
 }
 
-// SnapshotRoot returns the wallets root of a snapshot, or "" if none was attached.
+// SnapshotRoot returns the wallets root of the snapshot ending at toHeight
+// (the live one, if a revoked one ends there too), or "" if none was attached.
 func SnapshotRoot(network, path string, toHeight int64) string {
 	p := mustProject(network + ":" + path)
 	return p.Snapshots[snapshotIndex(p, toHeight)].WalletsRoot
@@ -79,13 +86,22 @@ func ProveCounted(network, path string, toHeight int64, wallet, proof string) bo
 	if v == nil {
 		return false
 	}
-	p := v.(*Project)
-	for _, s := range p.Snapshots {
-		if s.ToHeight == toHeight {
-			return s.WalletsRoot != "" && checkProof(s.WalletsRoot, wallet, proof)
+	i, ok := liveIndex(v.(*Project), toHeight)
+	if !ok {
+		return false
+	}
+	s := v.(*Project).Snapshots[i]
+	return s.WalletsRoot != "" && checkProof(s.WalletsRoot, wallet, proof)
+}
+
+// liveIndex finds the snapshot that ends at toHeight and is not revoked.
+func liveIndex(p *Project, toHeight int64) (int, bool) {
+	for i := len(p.Snapshots) - 1; i >= 0; i-- {
+		if p.Snapshots[i].ToHeight == toHeight && !p.Snapshots[i].Revoked {
+			return i, true
 		}
 	}
-	return false
+	return 0, false
 }
 
 // ChallengeTeamWallet proves that a snapshot counted, as an organic user, a
@@ -97,7 +113,10 @@ func ProveCounted(network, path string, toHeight int64, wallet, proof string) bo
 func ChallengeTeamWallet(cur realm, network, path string, toHeight int64, wallet, proof string) {
 	caller := cur.Previous().Address()
 	p := mustProject(network + ":" + path)
-	i := snapshotIndex(p, toHeight)
+	i, ok := liveIndex(p, toHeight)
+	if !ok {
+		panic("no live snapshot ends at block " + strconv.FormatInt(toHeight, 10))
+	}
 	s := p.Snapshots[i]
 	if s.WalletsRoot == "" {
 		panic("this snapshot has no wallets root to prove against")

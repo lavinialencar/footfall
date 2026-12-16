@@ -36,4 +36,4 @@ func main(cur realm) {
 // Output:
 // true organic monthly active 6, snapshot ending at block 10
 // true
-// false the snapshot ending at block 10 has 1 open dispute(s)
+// false the snapshot ending at block 10 has 1 open dispute(s) from an attestor or proven on-chain

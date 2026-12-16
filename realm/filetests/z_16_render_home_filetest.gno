@@ -38,15 +38,15 @@ func main(cur realm) {
 //
 // Organic numbers need a declared team, so these are ranked by all monthly active users. A realm can declare its own team with one `SetTeam` call from its own code; an attestor can also record a team its builders publish.
 //
-// | Realm | Network | Monthly active | Organic | Trend | Week-1 retention | Busiest wallet | Flags | As of |
-// |---|---|---|---|---|---|---|---|---|
-// | [/r/demo/other](/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5:mainnet:gno.land/r/demo/other) | mainnet | waiting for a snapshot | | | | | | |
+// None.
 //
 // ## Self-reported
 //
 // Published by the realm's own owner. Never ranked against attested numbers; check them with `verify` and see the confirmations column.
 //
 // None yet.
+//
+// 1 more registered realm(s) are waiting for a first snapshot; each has its own page.
 //
 // Trend: monthly active users over the last snapshots. Flags: ⚠ a warning on the realm's page, ⚑ open disputes, ✓ confirmations by wallets outside the team, +N more attestors published the identical numbers, self = published by the realm's own owner. Counts direct calls (`MsgCall`).
 //
@@ -66,4 +66,4 @@ func main(cur realm) {
 //
 // > Footfall: **9** monthly active (**6** organic), **40** calls, **25.0%** come back, as of 2026-12-15, blocks 1 to 10
 //
-// Read API: `Latest`, `History`, `MAUs`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `SnapshotLine`, `SnapshotMethod`, `SnapshotTeam`.
+// Read API: `Latest`, `History`, `MAUs`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `IsEligible`, `OrganicSummary`, `SnapshotLine`, `SnapshotMethod`, `SnapshotTeam`, `SnapshotRoot`, `ProveCounted`, `OwnerSlots`. To pay builders only what Footfall backs, see the grants realm: it calls `IsEligible` before every payment.

@@ -43,7 +43,7 @@ func renderHome() string {
 	b.WriteString("How many wallets use each realm, whether they come back, and how much of it is the team's own wallets. ")
 	b.WriteString(strconv.Itoa(projects.Size()) + " realms, every number checkable.\n\n")
 
-	measured, self, unknown := leaderboard()
+	measured, self, unknown, waiting := leaderboard()
 	b.WriteString("## Ranked by organic monthly active users\n\n")
 	b.WriteString("Organic = not the team, and not a wallet the team funded.\n\n")
 	table(&b, measured, "No realm with a known team yet.")
@@ -55,6 +55,9 @@ func renderHome() string {
 	b.WriteString("Published by the realm's own owner. Never ranked against attested numbers; ")
 	b.WriteString("check them with `verify` and see the confirmations column.\n\n")
 	table(&b, self, "None yet.")
+	if waiting > 0 {
+		b.WriteString(strconv.Itoa(waiting) + " more registered realm(s) are waiting for a first snapshot; each has its own page.\n\n")
+	}
 	b.WriteString("Trend: monthly active users over the last snapshots. Flags: ⚠ a warning on the realm's page, ⚑ open disputes, ")
 	b.WriteString("✓ confirmations by wallets outside the team, +N more attestors published the identical numbers, ")
 	b.WriteString("self = published by the realm's own owner. Counts direct calls (`MsgCall`).\n\n")
@@ -77,7 +80,9 @@ func renderHome() string {
 	if ex := example(measured, unknown); ex != "" {
 		b.WriteString("> " + ex + "\n\n")
 	}
-	b.WriteString("Read API: `Latest`, `History`, `MAUs`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `SnapshotLine`, `SnapshotMethod`, `SnapshotTeam`.\n")
+	b.WriteString("Read API: `Latest`, `History`, `MAUs`, `Badge`, `BadgeOn`, `Team`, `IsRegistered`, `IsEligible`, `OrganicSummary`, ")
+	b.WriteString("`SnapshotLine`, `SnapshotMethod`, `SnapshotTeam`, `SnapshotRoot`, `ProveCounted`, `OwnerSlots`. ")
+	b.WriteString("To pay builders only what Footfall backs, see the grants realm: it calls `IsEligible` before every payment.\n")
 	return b.String()
 }
 
@@ -90,11 +95,7 @@ func table(b *strings.Builder, rows []*Project, empty string) {
 	b.WriteString("|---|---|---|---|---|---|---|---|---|\n")
 	for _, p := range rows {
 		link := "[" + shortPath(p.Path) + "](" + base + ":" + p.Key() + ")"
-		s, ok := latestOf(p)
-		if !ok {
-			b.WriteString("| " + link + " | " + p.Network + " | waiting for a snapshot | | | | | | |\n")
-			continue
-		}
+		s, _ := latestOf(p) // leaderboard only lists realms with a snapshot
 		b.WriteString("| " + link + " | " + p.Network + " | " + fmtInt(s.MAU) + " | " + fmtCount(s.OrganicMAU) +
 			" | " + trend(p) + " | " + fmtRatio(s.RetentionW1) + " | " + fmtPermille(s.Top1Share) +
 			" |" + warnFlag(s) + " | " + s.Date + " |\n")
@@ -195,7 +196,13 @@ func renderProject(key string) string {
 				b.WriteString("**Disputed, proven on-chain** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) + "\n\n")
 				continue
 			}
-			b.WriteString("**Disputed** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) + "\n\n")
+			if d.ByAttestor {
+				b.WriteString("**Disputed by an attestor** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) +
+					". Blocks payouts until the admin dismisses it.\n\n")
+				continue
+			}
+			b.WriteString("**Disputed** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) +
+				". Shown here; an attestor checks it.\n\n")
 		}
 	}
 
@@ -309,57 +316,61 @@ func trend(p *Project) string {
 	return line + " ="
 }
 
-// leaderboard splits the visible projects in three lists of up to 50 each:
+// topN is how many realms each leaderboard table shows.
+const topN = 25
+
+// leaderboard splits the visible projects in three tables of up to topN each:
 // attested realms with organic numbers, by organic monthly active users;
 // self-reported realms; and realms whose team is unknown, by monthly active
 // users. Not declaring a team never ranks a realm above one that did, and
-// self-reported numbers are never ranked against attested ones.
-// Registration is capped, so this stays small.
-func leaderboard() (measured, self, unknown []*Project) {
+// self-reported numbers are never ranked against attested ones. Realms with
+// no snapshot yet are only counted. Each table keeps a bounded top list as it
+// walks the registry once, so the page costs one pass, not a full sort.
+func leaderboard() (measured, self, unknown []*Project, waiting int) {
+	var tm, ts, tu ranked
 	projects.Iterate("", "", func(_ string, v any) bool {
 		p := v.(*Project)
 		if p.Hidden != "" {
 			return false
 		}
-		if s, ok := latestOf(p); ok && s.SelfReported && len(s.CoAttestors) == 0 {
-			self = append(self, p)
-		} else if ok && s.OrganicMAU != NA {
-			measured = append(measured, p)
-		} else {
-			unknown = append(unknown, p)
+		s, ok := latestOf(p)
+		switch {
+		case !ok:
+			waiting++
+		case s.SelfReported && len(s.CoAttestors) == 0:
+			ts.add(p, s.MAU)
+		case s.OrganicMAU != NA:
+			tm.add(p, s.OrganicMAU)
+		default:
+			tu.add(p, s.MAU)
 		}
 		return false
 	})
-	return top(measured, true), top(self, false), top(unknown, false)
+	return tm.rows, ts.rows, tu.rows, waiting
 }
 
-func top(rows []*Project, organic bool) []*Project {
-	// rank each project once, then sort; latestOf walks the history
-	ranks := make([]int64, len(rows))
-	for i, p := range rows {
-		ranks[i] = rank(p, organic)
-	}
-	for i := 1; i < len(rows); i++ {
-		for j := i; j > 0 && ranks[j] > ranks[j-1]; j-- {
-			rows[j], rows[j-1] = rows[j-1], rows[j]
-			ranks[j], ranks[j-1] = ranks[j-1], ranks[j]
-		}
-	}
-	if len(rows) > 50 {
-		rows = rows[:50]
-	}
-	return rows
+// ranked keeps the topN projects by rank, highest first; ties keep
+// registry order.
+type ranked struct {
+	rows  []*Project
+	ranks []int64
 }
 
-func rank(p *Project, organic bool) int64 {
-	s, ok := latestOf(p)
-	if !ok {
-		return -1
+func (r *ranked) add(p *Project, rank int64) {
+	if len(r.rows) == topN && rank <= r.ranks[topN-1] {
+		return
 	}
-	if organic {
-		return s.OrganicMAU
+	i := len(r.rows)
+	for i > 0 && r.ranks[i-1] < rank {
+		i--
 	}
-	return s.MAU
+	if len(r.rows) < topN {
+		r.rows = append(r.rows, nil)
+		r.ranks = append(r.ranks, 0)
+	}
+	copy(r.rows[i+1:], r.rows[i:len(r.rows)-1])
+	copy(r.ranks[i+1:], r.ranks[i:len(r.ranks)-1])
+	r.rows[i], r.ranks[i] = p, rank
 }
 
 func shortPath(path string) string {
