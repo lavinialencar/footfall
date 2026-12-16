@@ -1,8 +1,8 @@
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts wallets. On gnoswap/gov/staker, calls grew 58% in three weeks while monthly active wallets fell 21%." width="100%"></a>
+<a href="https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5"><img src="docs/assets/hero.svg" alt="Footfall. Explorers count calls, Footfall counts wallets. On gnoswap/gov/staker, calls grew 58% in three weeks while monthly active wallets fell 21%." width="100%"></a>
 
 <p>
 <a href="https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5"><img src="docs/assets/btn-registry.svg" alt="Live registry" height="44"></a>&nbsp;
-<a href="https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
+<a href="https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example"><img src="docs/assets/btn-showcase.svg" alt="Badge in a realm" height="44"></a>&nbsp;
 <a href="docs/verify.md"><img src="docs/assets/btn-verify.svg" alt="Verify a number" height="44"></a>&nbsp;
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
@@ -66,9 +66,9 @@ A realm cannot read the transaction history of other realms, so the counting has
 
 A builder needs no attestor. From the address that owns `gno.land/r/<you>/...` on the network the registry runs on:
 
-1. `Register("onyx", "gno.land/r/<you>/app")` puts the realm in the registry.
-2. `SetTeam("onyx", "gno.land/r/<you>/app", "g1...,g1...")` names the team, so its wallets stop counting as users.
-3. `python3 collector/footfall.py attest gno.land/r/<you>/app --network onyx --registry onyx` computes the snapshot and prints the `Attest` call to sign. The registry shows it with a `self` flag, and anyone can `verify` it and `Confirm` or `Dispute` it on-chain. A realm with no calls yet gets a valid zero snapshot.
+1. `Register("mainnet", "gno.land/r/<you>/app")` puts the realm in the registry.
+2. `SetTeam("mainnet", "gno.land/r/<you>/app", "g1...,g1...")` names the team, so its wallets stop counting as users.
+3. `python3 collector/footfall.py attest gno.land/r/<you>/app --network mainnet --registry mainnet` computes the snapshot and prints the `Attest` call to sign. The registry shows it with a `self` flag, and anyone can `verify` it and `Confirm` or `Dispute` it on-chain. A realm with no calls yet gets a valid zero snapshot.
 
 A realm under a named namespace has no owner address, so it speaks for itself from its own code (v5):
 
@@ -118,7 +118,7 @@ No clone and no install: the collector is one file that uses only the Python sta
 
 ```bash
 curl -sO https://raw.githubusercontent.com/lavinialencar/footfall/main/collector/footfall.py
-python3 footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
+python3 footfall.py verify gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/wbubble --network mainnet --registry mainnet --to-height 2286092
 ```
 
 Or with the repository:
@@ -130,7 +130,7 @@ git clone https://github.com/lavinialencar/footfall && cd footfall
 python3 collector/footfall.py report gno.land/r/gnoswap/router --network mainnet
 
 # re-check a number that is already on-chain
-python3 collector/footfall.py verify gno.land/r/gnoland/wugnot --network onyx --to-height 1861186
+python3 collector/footfall.py verify gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/wbubble --network mainnet --registry mainnet --to-height 2286092
 ```
 
 `report` on `gno.land/r/gnoland/wugnot` (Onyx, 35 days to block 1,861,186) prints, among other tables:
@@ -211,7 +211,7 @@ Reading is free: badges, pages and `verify` need no account. Registering a realm
 <details>
 <summary><b>What happens after the hackathon?</b></summary>
 
-The Onyx deployment stays up with its history, `v5` goes to mainnet, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled `attest` so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and inviting a second attestor outside the team.
+`v5` is live on mainnet, the Onyx deployment stays up with its history, and the collector keeps working against any network with an indexer. The next steps are a weekly scheduled `attest` so the series extends on its own, counting `MsgRun` scripts and realm-to-realm calls, and inviting a second attestor outside the team.
 </details>
 
 ## Known limits
