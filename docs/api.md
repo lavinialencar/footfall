@@ -17,6 +17,8 @@ These are plain functions: no transaction, no fee.
 | `MAUs(network, path string, n int) []int64` | monthly active wallets of up to `n` newest snapshots that are not revoked, oldest first |
 | `Team(network, path string) string` | the declared team wallets, comma-separated |
 | `IsRegistered(network, path string) bool` | whether the realm is in the registry |
+| `IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64) (bool, string)` | whether the latest attested snapshot can back a payout, and why not: not measured, only self-reported, team not declared, below a minimum, or an open dispute. A minimum of 0 skips that check |
+| `OrganicSummary(network, path string) string` | the latest attested snapshot as `key=value` fields: `to`, `date`, `organicMAU`, `organicUsers`, `retentionW1`, `openDisputes`, `confirmations` (`-1` is not measured); empty when nothing is attested |
 | `IsAttestor(addr address) bool` | whether an address may publish snapshots |
 | `Count() int` | number of registered projects |
 | `SnapshotLine(network, path string, toHeight int64) string` | one snapshot as a single line of numbers, used by `verify` |
@@ -73,3 +75,16 @@ Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAt
 |---|---|
 | `/r/.../footfall/v4` | the leaderboard in three parts: attested realms with a known team, by organic monthly active wallets; realms without one, by monthly active wallets; then self-reported realms, never ranked against attested ones. Hidden realms are left out. ⚠ marks a warning, ⚑ open disputes, ✓ confirmations, `self` a self-reported snapshot |
 | `/r/.../footfall/v4:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |
+
+## Grants realm
+
+Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants`. It holds GNOT sent to its package address and pays prizes only to realms `IsEligible` accepts.
+
+| Function | Who | What it does |
+|---|---|---|
+| `OpenRound(name, minOrganicMAU, minRetentionPermille, prize) int` | the admin | opens a round; the prize is in ugnot |
+| `Enter(id, network, path, payout)` | the admin | enters a realm registered on Footfall, with the wallet its prize goes to |
+| `Check(id, network, path) (bool, string)` | anyone, read-only | whether the realm would be paid now, and why |
+| `Claim(id, network, path)` | the payout wallet, or the realm from its own code | pays the prize, or aborts with Footfall's reason |
+| `CloseRound(id)`, `Withdraw(amount)` | the admin | stops claims; sends unclaimed GNOT back |
+

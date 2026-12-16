@@ -40,7 +40,7 @@ func Render(path string) string {
 func renderHome() string {
 	var b strings.Builder
 	b.WriteString("# Footfall\n\n")
-	b.WriteString("How many people use each realm, whether they come back, and how much of it is the team's own wallets. ")
+	b.WriteString("How many wallets use each realm, whether they come back, and how much of it is the team's own wallets. ")
 	b.WriteString(strconv.Itoa(projects.Size()) + " realms, every number checkable.\n\n")
 
 	measured, self, unknown := leaderboard()

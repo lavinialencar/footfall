@@ -595,3 +595,51 @@ func TestUserTextRendersInert(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, "$help&func=Dispute"))
 	uassert.True(t, strings.Contains(page, "$help&func=Confirm"))
 }
+
+// IsEligible is what a paying realm asks: every refusal comes with a reason.
+func TestIsEligible(cur realm, t *testing.T) {
+	ok, why := IsEligible(net, path("elig-none"), 0, 0)
+	uassert.False(t, ok)
+	uassert.Equal(t, "not registered on onyx", why)
+
+	app := path("elig")
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	register(cur, app)
+	ok, why = IsEligible(net, app, 0, 0)
+	uassert.False(t, ok)
+	uassert.Equal(t, "no snapshot yet", why)
+
+	// organic MAU unknown until the team is declared
+	Attest(cross(cur), net, app, 1, 10, "2026-12-15", 100, 40, 10, 30, NA, NA, NA, 300, 100,
+		"Swap:100:40", "footfall/0.2.0 net=onyx", hash)
+	_, why = IsEligible(net, app, 0, 0)
+	uassert.Equal(t, "team not declared, so organic users are unknown", why)
+
+	SetTeam(cross(cur), net, app, bob.String())
+	attest(cur, app, 11, 20, 30, 25) // organic monthly active 24, retention 42.0%
+	ok, why = IsEligible(net, app, 20, 400)
+	uassert.True(t, ok, why)
+	uassert.Equal(t, "organic monthly active 24, snapshot ending at block 20", why)
+	_, why = IsEligible(net, app, 30, 0)
+	uassert.Equal(t, "organic monthly active 24 is below 30", why)
+	_, why = IsEligible(net, app, 0, 500)
+	uassert.Equal(t, "week-1 retention 42.0% is below 50.0%", why)
+	uassert.Equal(t, "to=20 date=2026-12-15 organicMAU=24 organicUsers=29 retentionW1=420 openDisputes=0 confirmations=0",
+		OrganicSummary(net, app))
+
+	// an open dispute blocks it until the admin dismisses it in public
+	testing.SetRealm(testing.NewUserRealm(alice))
+	Dispute(cross(cur), net, app, 20, "recount differs")
+	ok, why = IsEligible(net, app, 0, 0)
+	uassert.False(t, ok)
+	uassert.Equal(t, "the snapshot ending at block 20 has 1 open dispute(s)", why)
+	testing.SetRealm(testing.NewUserRealm(Admin))
+	DismissDispute(cross(cur), net, app, 20, 0, "recount used another range")
+	ok, _ = IsEligible(net, app, 0, 0)
+	uassert.True(t, ok)
+
+	// hidden realms never qualify
+	Hide(cross(cur), net, app, "spam")
+	_, why = IsEligible(net, app, 0, 0)
+	uassert.Equal(t, "hidden from the leaderboard: spam", why)
+}

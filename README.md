@@ -17,7 +17,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **56** (realm 31 plus 2 golden filetests, example realm 3, collector 20), run by CI on every push, including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **83** (realm 32 plus 16 golden filetests, grants realm 7 plus 5 filetests, example realm 3, collector 20), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realm uses `gno.land/p/nt`, the collector only the Python standard library |
 
@@ -92,6 +92,19 @@ renders a live line such as:
 > Footfall: **53** monthly active, **297** calls, **16.1%** come back, as of 2026-12-14, blocks 1,017,567 to 1,861,186
 
 The [example realm](showcase/showcase.gno), live at `footfall/example`, does exactly this for three realms, plus a trend line from `MAUs()`. Every read function is listed in [the API reference](docs/api.md).
+
+## Pay only what Footfall backs
+
+A badge shows numbers. A realm that moves money needs a yes or no it can enforce. `IsEligible` gives one:
+
+```go
+ok, why := footfall.IsEligible("mainnet", "gno.land/r/you/app", 20, 200)
+// false "the snapshot ending at block 1861186 has 1 open dispute(s)"
+```
+
+It reads the latest snapshot an attestor published and says no, with the reason, when nobody has measured the realm, when only the owner's own numbers exist, when the team is not declared, when organic monthly actives or week-1 retention are under the bar, or when the snapshot has an open dispute. A dispute has a cost on-chain: the realm is not paid until the admin dismisses the objection with a public reason or revokes the snapshot.
+
+The [grants realm](grants/grants.gno), at `footfall/grants`, is the reference consumer: a builder-prize round with a bar and a prize in GNOT. Its `Claim` calls `IsEligible` and either pays the realm's payout wallet or aborts with Footfall's reason. Only the payout wallet, or the realm itself from its own code, can claim. Its [filetests](grants/filetests) show a payment, a refusal for a dispute, one for a low bar and one for a foreign realm.
 
 ## Try it in one minute
 
@@ -218,6 +231,8 @@ The Builder Retention Prize thresholds used in the milestone check come from the
 
 ```
 realm/              the Footfall realm (Gno): registry, snapshots, disputes, read API, pages
+realm/filetests/    16 golden filetests: events, pages, permissions, disputes, eligibility
+grants/             a prize realm that pays only realms IsEligible accepts
 showcase/           a realm that imports Footfall and renders badges and trends
 collector/          footfall.py (report, attest, verify) and its tests
 docs/
@@ -233,16 +248,16 @@ scripts/contract.py generates realm/contract_test.gno from the collector
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (31 tests, 2 filetests), example realm (3), collector (20), plus gno lint
+scripts/test.sh   # realm (32 tests, 16 filetests), grants (7, 5 filetests), example realm (3), collector (20), plus gno lint
 ```
 
 The collector and the realm are written in two languages, so a mismatch between them only shows up when a real transaction fails. `scripts/contract.py` closes that gap: it runs edge cases (no calls, only the team, unmeasured, a busy realm with a bot) through the collector's own code and writes the resulting `Attest` calls into `realm/contract_test.gno`, which `gno test` signs against the realm. CI also fails if that file is out of date with the collector.
 
-Two golden filetests in `realm/filetests/` pin what other tools read: the exact events `Register` and `Attest` emit, and the full markdown of a realm page. A change to either shows up as a diff in review.
+The golden filetests in `realm/filetests/` and `grants/filetests/` pin what other tools and judges read: the events `Register` and `Attest` emit, the markdown of the home and realm pages, the exact error a foreign realm gets when it calls `Attest`, `SetTeam` or `Confirm`, eviction that never drops a disputed snapshot, and every reason `IsEligible` can give. A change to any of them shows up as a diff in review.
 
 The pages offer each call as a gnoweb action link (`gno.land/p/moul/txlink/v0`), next to the plain command for the CLI. Text that users write, such as dispute reasons, goes through the official sanitizer (`gno.land/p/nt/markdown/sanitize/v0`) before it is rendered, so it cannot turn into a link or formatting.
 
-The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. Built and tested with gno `v1.8.1` and `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
+The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. CI runs the whole suite twice: on gno `v1.7.0`, the release mainnet runs, and on `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
 
 ## License
 

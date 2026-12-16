@@ -587,6 +587,79 @@ func BadgeOn(network, path string) string {
 	return out
 }
 
+// IsEligible reports whether a realm's numbers can back a payout or a grant,
+// and why. Other realms call it before they pay (see the grants realm). It
+// reads the latest snapshot published by an attestor and refuses when:
+//   - the realm is not registered, or the admin hid it;
+//   - no attestor has measured it (self-reported numbers never qualify);
+//   - that snapshot has an open dispute, until the admin dismisses it with a
+//     public reason or revokes the snapshot;
+//   - the team is not declared, so organic users are unknown;
+//   - organic monthly actives or week-1 retention are below the minimums.
+//
+// A minimum of 0 skips that check. The reason is plain text, safe to show.
+func IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64) (bool, string) {
+	v := projects.Get(network + ":" + path)
+	if v == nil {
+		return false, "not registered on " + network
+	}
+	p := v.(*Project)
+	if p.Hidden != "" {
+		return false, "hidden from the leaderboard: " + p.Hidden
+	}
+	s, ok := latestFrom(p, false)
+	if !ok {
+		if _, self := latestOf(p); self {
+			return false, "only self-reported snapshots: no attestor has measured this realm"
+		}
+		return false, "no snapshot yet"
+	}
+	to := strconv.FormatInt(s.ToHeight, 10)
+	if n := activeDisputes(s); n > 0 {
+		return false, "the snapshot ending at block " + to + " has " + strconv.Itoa(n) + " open dispute(s)"
+	}
+	if s.OrganicMAU == NA {
+		return false, "team not declared, so organic users are unknown"
+	}
+	if s.OrganicMAU < minOrganicMAU {
+		return false, "organic monthly active " + strconv.FormatInt(s.OrganicMAU, 10) +
+			" is below " + strconv.FormatInt(minOrganicMAU, 10)
+	}
+	if minRetentionPermille > 0 {
+		if s.RetentionW1 == NA {
+			return false, "week-1 retention is not measured yet"
+		}
+		if s.RetentionW1 < minRetentionPermille {
+			return false, "week-1 retention " + fmtPermille(s.RetentionW1) +
+				" is below " + fmtPermille(minRetentionPermille)
+		}
+	}
+	return true, "organic monthly active " + strconv.FormatInt(s.OrganicMAU, 10) +
+		", snapshot ending at block " + to
+}
+
+// OrganicSummary returns the latest attested snapshot of a realm as one line
+// of key=value fields, for realms and scripts that read Footfall:
+// to=<block> date=<day> organicMAU=<n> organicUsers=<n> retentionW1=<permille>
+// openDisputes=<n> confirmations=<n>. NA is -1. Empty if nothing is attested.
+func OrganicSummary(network, path string) string {
+	v := projects.Get(network + ":" + path)
+	if v == nil {
+		return ""
+	}
+	s, ok := latestFrom(v.(*Project), false)
+	if !ok {
+		return ""
+	}
+	return "to=" + strconv.FormatInt(s.ToHeight, 10) +
+		" date=" + s.Date +
+		" organicMAU=" + strconv.FormatInt(s.OrganicMAU, 10) +
+		" organicUsers=" + strconv.FormatInt(s.OrganicUsers, 10) +
+		" retentionW1=" + strconv.FormatInt(s.RetentionW1, 10) +
+		" openDisputes=" + strconv.Itoa(activeDisputes(s)) +
+		" confirmations=" + strconv.Itoa(len(s.Confirmed))
+}
+
 // Count returns how many realms are registered.
 func Count() int {
 	return projects.Size()
