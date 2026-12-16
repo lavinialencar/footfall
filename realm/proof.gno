@@ -6,17 +6,15 @@ package footfall
 // says is the team's, the realm marks the snapshot disputed on its own: the
 // contradiction is checked by code, so the admin cannot dismiss it.
 //
-// The tree, its proofs and the empty-set root are defined in the package
-// gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset,
-// which collector/footfall.py follows.
+// The tree, its proofs and the empty-set root are defined in walletset.gno,
+// the same code as the package in the repository's walletset/ folder, which
+// collector/footfall.py follows.
 
 import (
 	"chain"
 	"chain/runtime"
 	"strconv"
 	"strings"
-
-	"gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset"
 )
 
 const (
@@ -26,7 +24,7 @@ const (
 
 // EmptyWalletsRoot is the root of a snapshot that counted no organic monthly
 // active wallet.
-var EmptyWalletsRoot = walletset.EmptyRoot
+var EmptyWalletsRoot = EmptyRoot
 
 // AttachRoot records the Merkle root of the wallets a snapshot counted as
 // organic monthly actives. The address that published the snapshot, or an
@@ -84,7 +82,7 @@ func ProveCounted(network, path string, toHeight int64, wallet, proof string) bo
 		return false
 	}
 	s := v.(*Project).Snapshots[i]
-	return s.WalletsRoot != "" && walletset.Verify(s.WalletsRoot, wallet, proof)
+	return s.WalletsRoot != "" && Verify(s.WalletsRoot, wallet, proof)
 }
 
 // liveIndex finds the snapshot that ends at toHeight and is not revoked.
@@ -123,7 +121,7 @@ func ChallengeTeamWallet(cur realm, network, path string, toHeight int64, wallet
 			panic("this snapshot already has a proven dispute")
 		}
 	}
-	if !walletset.Verify(s.WalletsRoot, wallet, proof) {
+	if !Verify(s.WalletsRoot, wallet, proof) {
 		panic("the proof does not show this wallet in the counted set")
 	}
 	if !isSnapshotTeam(p, s, wallet) {

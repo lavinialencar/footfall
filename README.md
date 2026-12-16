@@ -21,9 +21,9 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **167** (realm 53 plus 26 golden filetests, walletset package 13, grants realm 16 plus 11 filetests, example realm 5, collector 37, site data builder 6), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **180** (realm 66 plus 26 golden filetests, walletset package 13, grants realm 16 plus 11 filetests, example realm 5, collector 37, site data builder 6), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
-| Dependencies | no third-party packages: the realm uses `gno.land/p/nt` and Footfall's own `walletset` package, the collector only the Python standard library |
+| Dependencies | no third-party packages: the realms use only `gno.land/p/nt` and `gno.land/p/moul/txlink`, the collector only the Python standard library |
 
 ## The problem
 
@@ -46,7 +46,7 @@ Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad l
 | Part | What it is | Where |
 |---|---|---|
 | **Realm** | Registry, weekly snapshots, team declarations, disputes, read API for other realms, gnoweb pages | [`realm/`](realm/) |
-| **Walletset package** | The Merkle tree of counted wallets as a stateless Gno package: build a root, build a proof, check one. The realm uses it, and any other realm can import it | [`walletset/`](walletset/) |
+| **Walletset package** | The Merkle tree of counted wallets as a stateless Gno package in the repo: build a root, build a proof, check one. The realm embeds the same code (`realm/walletset.gno`), because pure packages under an address namespace are not served on mainnet yet; other realms can call it through the realm | [`walletset/`](walletset/) |
 | **Example realm** | A second realm that imports Footfall and renders live badges and trend lines, to show that the API composes | [`showcase/`](showcase/) |
 | **Collector** | `report`, `attest` and `verify` in one Python file, standard library only | [`collector/footfall.py`](collector/footfall.py) |
 | **Website** | A static page over the registries' data, published with GitHub Pages | [`web/`](web/) |
@@ -226,10 +226,10 @@ The Onyx deployment stays up with its history, `v5` goes to mainnet, and the col
 
 | Network | Realm | Code |
 |---|---|---|
-| Gno.land mainnet | `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5`, `.../footfall/example`, `.../footfall/grants` and the package `gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset`, **deploying on 2026-12-16** (the links return 404 until then) | this branch (`main`) |
+| Gno.land mainnet | `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5`, `.../footfall/example` and `.../footfall/grants`, **deploying on 2026-12-16** (the links return 404 until then) | this branch (`main`) |
 | Onyx testnet | [`footfall/v4`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4) and [`footfall/example`](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example) | tag [`onyx-v4`](https://github.com/lavinialencar/footfall/tree/onyx-v4) |
 
-Gno packages cannot be changed once published, so each fix that touches the realm gets a new path. `footfall/v2`, `footfall/v3` and `footfall/demo` on Onyx are earlier versions, kept only because the chain keeps them. What runs on Onyx (`v4`) is older than `main`. `v5` adds the Merkle root of counted wallets with on-chain proofs (through the `walletset` package), `IsEligible` and the grants realm, suspension of an attestor whose snapshot a proof caught, co-attestation by a second attestor, realms that register and declare their team from their own code, a trend line on the leaderboard, `Hide` and `DismissDispute` against spam, and says plainly that a confirmation is a claim, not a proof.
+Gno packages cannot be changed once published, so each fix that touches the realm gets a new path. `footfall/v2`, `footfall/v3` and `footfall/demo` on Onyx are earlier versions, kept only because the chain keeps them. What runs on Onyx (`v4`) is older than `main`. `v5` adds the Merkle root of counted wallets with on-chain proofs (the `walletset` tree, embedded in the realm), `IsEligible` and the grants realm, suspension of an attestor whose snapshot a proof caught, co-attestation by a second attestor, realms that register and declare their team from their own code, a trend line on the leaderboard, `Hide` and `DismissDispute` against spam, and says plainly that a confirmation is a claim, not a proof.
 
 The Builder Retention Prize thresholds used in the milestone check come from the [hackathon page](https://dorahacks.io/hackathon/gnome-tavern/detail).
 
@@ -238,7 +238,7 @@ The Builder Retention Prize thresholds used in the milestone check come from the
 ```
 realm/              the Footfall realm (Gno): registry, snapshots, disputes, read API, pages
 realm/filetests/    26 golden filetests: events, pages, permissions, disputes, eligibility, proofs
-walletset/          the wallets Merkle tree as a pure Gno package, used by the realm
+walletset/          the wallets Merkle tree as a reusable pure Gno package; the realm embeds the same code
 grants/             a prize realm that pays only realms IsEligible accepts
 showcase/           a realm that imports Footfall and renders badges and trends
 collector/          footfall.py (report, attest, verify) and its tests
@@ -257,18 +257,18 @@ scripts/contract.py generates realm/contract_test.gno from the collector
 ## Develop
 
 ```bash
-scripts/test.sh   # walletset (13), realm (53 tests, 26 filetests), example realm (5), grants (16, 11 filetests), collector (37), site data builder (6), plus gno lint
+scripts/test.sh   # walletset (13), realm (66 tests, 26 filetests), example realm (5), grants (16, 11 filetests), collector (37), site data builder (6), plus gno lint
 ```
 
 The collector and the realm are written in two languages, so a mismatch between them only shows up when a real transaction fails. `scripts/contract.py` closes that gap: it runs edge cases (no calls, only the team, unmeasured, a busy realm with a bot) through the collector's own code and writes the resulting `Attest` calls into `realm/contract_test.gno`, which `gno test` signs against the realm. CI also fails if that file is out of date with the collector.
 
 The golden filetests in `realm/filetests/` and `grants/filetests/` pin what other tools and judges read: the events `Register` and `Attest` emit, the markdown of the home and realm pages, the exact error a foreign realm gets when it calls `Attest`, `SetTeam` or `Confirm`, eviction that never drops a disputed snapshot nor the newest one, and every reason `IsEligible` can give. A change to any of them shows up as a diff in review.
 
-The wallets tree has property tests on both sides: in Gno (`walletset/walletset_test.gno`) and in Python (`collector/test_edges.py`), every wallet of every tree from 1 to 64 wallets is proven, and a proof with one hex digit changed, one sibling moved to the other side, its steps reordered, truncated or padded, or used for another wallet is refused. `realm/eligible_test.gno` walks `IsEligible` through every reason it gives, one realm per row.
+The wallets tree has property tests on both sides: in Gno (`walletset/walletset_test.gno`, run in both the package and the realm) and in Python (`collector/test_edges.py`), every wallet of every tree from 1 to 64 wallets is proven, and a proof with one hex digit changed, one sibling moved to the other side, its steps reordered, truncated or padded, or used for another wallet is refused. `realm/eligible_test.gno` walks `IsEligible` through every reason it gives, one realm per row.
 
 The pages offer each call as a gnoweb action link (`gno.land/p/moul/txlink/v0`), next to the plain command for the CLI. Text that users write, such as dispute reasons, goes through the official sanitizer (`gno.land/p/nt/markdown/sanitize/v0`) before it is rendered, so it cannot turn into a link or formatting.
 
-The realms import each other, the `walletset` package and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. CI runs the whole suite twice: on gno `v1.7.0`, the release mainnet runs, and on `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
+The realms import each other and `gno.land/p` packages, so the script tests them inside a temporary copy of gno's `examples` tree, where those imports resolve offline. CI runs the whole suite twice: on gno `v1.7.0`, the release mainnet runs, and on `v1.9.0-rc.2`, the release Onyx moved to on 2026-12-14. The images are rebuilt from the snapshot data with `python3 docs/assets/build.py`.
 
 ## License
 

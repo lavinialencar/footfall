@@ -1,9 +1,10 @@
 // Package walletset is the Merkle tree Footfall uses to commit to a set of
 // wallet addresses: the organic monthly-active wallets a snapshot counted.
 // It has no state, so any realm or package can import it to build a root,
-// build a proof, or check one. The Footfall realm uses it in AttachRoot,
-// ProveCounted and ChallengeTeamWallet, and collector/footfall.py implements
-// the same encoding in Python; this package is the reference for both.
+// build a proof, or check one. The Footfall realm embeds the same code in
+// realm/walletset.gno (pure packages under an address namespace are not
+// served on Gno mainnet yet), and collector/footfall.py implements the same
+// encoding in Python; this package is the reference for both.
 //
 // Encoding:
 //   - leaves are the wallet addresses, deduplicated and sorted as strings;

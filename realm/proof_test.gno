@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/p/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/walletset"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
 )
@@ -16,8 +15,8 @@ func pair(a, b string) (root, proofA, proofB string) {
 	if b < a {
 		a, b = b, a
 	}
-	la, lb := walletset.LeafHash(a), walletset.LeafHash(b)
-	return hex.EncodeToString(walletset.NodeHash(la, lb)), "r" + hex.EncodeToString(lb), "l" + hex.EncodeToString(la)
+	la, lb := LeafHash(a), LeafHash(b)
+	return hex.EncodeToString(NodeHash(la, lb)), "r" + hex.EncodeToString(lb), "l" + hex.EncodeToString(la)
 }
 
 // a snapshot with organic monthly actives 2, published by the admin
@@ -162,25 +161,25 @@ func TestChallengeNamespaceOwner(cur realm, t *testing.T) {
 }
 
 // The on-chain path: a root attached to a snapshot proves every counted wallet
-// through ProveCounted, for an odd-sized set built with walletset. The tree
-// itself is tested in the walletset package.
+// through ProveCounted, for an odd-sized set built with Root and Proof. The
+// tree itself is tested in walletset_test.gno.
 func TestProveCountedOddTree(cur realm, t *testing.T) {
 	app := path("oddtree")
 	testing.SetRealm(testing.NewUserRealm(Admin))
 	register(cur, app)
 	attest(cur, app, 1, 10, 8, 6) // organicMAU = 5
 	ws := []string{"g1e", "g1a", "g1d", "g1b", "g1c"}
-	root := walletset.Root(ws)
+	root := Root(ws)
 	AttachRoot(cross(cur), net, app, 10, root)
 	for _, w := range ws {
-		proof, ok := walletset.Proof(ws, w)
+		proof, ok := Proof(ws, w)
 		uassert.True(t, ok)
 		uassert.True(t, ProveCounted(net, app, 10, w, proof))
 	}
-	proof, _ := walletset.Proof(ws, "g1a")
+	proof, _ := Proof(ws, "g1a")
 	uassert.False(t, ProveCounted(net, app, 10, "g1outsider", proof))
-	// the realm's empty-set root is the package's
-	uassert.Equal(t, walletset.EmptyRoot, EmptyWalletsRoot)
+	// the realm's empty-set root is the tree's
+	uassert.Equal(t, EmptyRoot, EmptyWalletsRoot)
 }
 
 // A proof that catches a snapshot suspends every address that signed it on
