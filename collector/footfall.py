@@ -382,6 +382,9 @@ def compute(calls, now, team=frozenset(), funded=frozenset(), steps=(), start=No
         "functions": functions,
         "funnel": funnel,
         "excluded_wallets": sorted(excluded & users),
+        # the wallets behind organic_mau, committed on-chain as a Merkle root
+        "organic_mau_wallets": sorted({c["caller"] for c in organic_calls if c["t"] >= now - 30 * DAY})
+        if measured else None,
     }
 
 
@@ -394,6 +397,56 @@ def data_hash(net, realm, start, end, calls, team, funded):
     h.update(("team " + ",".join(sorted(team)) + "\n").encode())
     h.update(("funded " + ",".join(sorted(funded)) + "\n").encode())
     return h.hexdigest()
+
+
+# --------------------------------------------------------------------------
+# Wallet proofs: the same tree as realm/proof.gno
+#   leaf = SHA-256(0x00 || address), node = SHA-256(0x01 || left || right),
+#   leaves deduplicated and sorted, an odd last node moves up unchanged,
+#   proof = siblings from the leaf up, "l"/"r" + 64 hex, comma-separated.
+# --------------------------------------------------------------------------
+
+EMPTY_WALLETS_ROOT = hashlib.sha256(b"footfall-wallets-v1:empty").hexdigest()
+
+
+def _leaf(wallet):
+    return hashlib.sha256(b"\x00" + wallet.encode()).digest()
+
+
+def _node(left, right):
+    return hashlib.sha256(b"\x01" + left + right).digest()
+
+
+def _up(level):
+    nxt = [_node(level[i], level[i + 1]) for i in range(0, len(level) - 1, 2)]
+    if len(level) % 2:
+        nxt.append(level[-1])
+    return nxt
+
+
+def wallets_root(wallets):
+    """Merkle root of a wallet set, as realm/proof.gno computes it."""
+    level = [_leaf(w) for w in sorted(set(wallets))]
+    if not level:
+        return EMPTY_WALLETS_ROOT
+    while len(level) > 1:
+        level = _up(level)
+    return level[0].hex()
+
+
+def wallets_proof(wallets, wallet):
+    """Proof that wallet is in the set, for ProveCounted; None if it is not."""
+    leaves = sorted(set(wallets))
+    if wallet not in leaves:
+        return None
+    i, level, steps = leaves.index(wallet), [_leaf(w) for w in leaves], []
+    while len(level) > 1:
+        if i % 2:
+            steps.append("l" + level[i - 1].hex())
+        elif i + 1 < len(level):
+            steps.append("r" + level[i + 1].hex())
+        level, i = _up(level), i // 2
+    return ",".join(steps)
 
 
 # --------------------------------------------------------------------------
@@ -497,6 +550,15 @@ def attest_cmd(args, key, footfall_pkg=FOOTFALL_PKG):
     return " \\\n  ".join(parts)
 
 
+def root_cmd(net, realm, to_height, root, key, footfall_pkg=FOOTFALL_PKG):
+    n = NETWORKS[FOOTFALL_NET]
+    return " \\\n  ".join([
+        "gnokey maketx call", f"-pkgpath {footfall_pkg}", "-func AttachRoot",
+        f"-args {net}", f"-args {realm}", f"-args {to_height}", f"-args {root}",
+        "-gas-fee 100000ugnot -gas-wanted 10000000", "-broadcast",
+        f"-chainid {n['chain_id']}", f"-remote {n['rpc']}", key])
+
+
 # --------------------------------------------------------------------------
 # Commands
 # --------------------------------------------------------------------------
@@ -573,6 +635,9 @@ def cmd_report(a, log):
         print(md)
     if a.cmd == "attest":
         print(attest_cmd(attest_args(a.network, a.realm, rng, m, r["method"]), a.key, a.footfall))
+        if m["organic_mau_wallets"] is not None:
+            print("\n# then commit to the wallets it counted, so anyone can prove one on-chain:\n")
+            print(root_cmd(a.network, a.realm, rng[1], wallets_root(m["organic_mau_wallets"]), a.key, a.footfall))
 
 
 def cmd_verify(a, log):
@@ -618,7 +683,32 @@ def cmd_verify(a, log):
         same = onchain[k] == v
         ok &= same
         print(f"  {'ok ' if same else 'DIFF'} {k:<14} on-chain {onchain[k]!s:<20} recomputed {v}")
+    # the wallets root, on registries that have it and snapshots that carry one
+    try:
+        root = qeval_string(rpc, f"{a.footfall}.SnapshotRoot({gno_str(a.network)}, {gno_str(a.realm)}, {a.to_height})")
+    except SystemExit:
+        root = ""
+    wallets = m["organic_mau_wallets"]
+    if root:
+        mine_root = wallets_root(wallets or [])
+        same = wallets is not None and root == mine_root
+        ok &= same
+        print(f"  {'ok ' if same else 'DIFF'} {'wallets_root':<14} on-chain {root[:16]}...    recomputed {mine_root[:16]}...")
     print("MATCH" if ok else "MISMATCH: file it with Dispute(network, path, toHeight, reason)")
+    if getattr(a, "wallet", None):
+        n = NETWORKS[FOOTFALL_NET]
+        proof = wallets_proof(wallets or [], a.wallet)
+        if proof is None:
+            print(f"\n{a.wallet} is not among the organic monthly actives this snapshot counted.")
+        else:
+            print(f"\n{a.wallet} is counted. Proof: {proof or '(empty: the set has one wallet)'}")
+            print(f"Check it on-chain: {a.footfall}.ProveCounted({gno_str(a.network)}, {gno_str(a.realm)}, "
+                  f"{a.to_height}, {gno_str(a.wallet)}, {gno_str(proof)})")
+            print("If this wallet is the team's, this call disputes the snapshot on-chain:\n")
+            print(f"gnokey maketx call -pkgpath {a.footfall} -func ChallengeTeamWallet "
+                  f"-args {a.network} -args {a.realm} -args {a.to_height} -args {a.wallet} "
+                  f"-args {shlex.quote(proof)} -gas-fee 100000ugnot -gas-wanted 10000000 -broadcast "
+                  f"-chainid {n['chain_id']} -remote {n['rpc']} <your key>")
     if ok and not revoked:
         n = NETWORKS[FOOTFALL_NET]
         print("\nTo put your confirmation on the realm's page, sign:\n")
@@ -672,13 +762,14 @@ def cmd_verify_all(a, log):
 def main(argv=None):
     global FOOTFALL_NET
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] not in ("report", "attest", "verify", "verify-all", "-h", "--help"):
+    if argv and argv[0] not in ("report", "attest", "verify", "prove", "verify-all", "-h", "--help"):
         argv.insert(0, "report")  # v0.1 style: footfall.py <realm> ...
     p = argparse.ArgumentParser(description="Product analytics for one Gno.land realm.")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, help_ in (("report", "print the report"),
                         ("attest", "report, plus the gnokey call that publishes the snapshot"),
                         ("verify", "recompute an on-chain snapshot and compare"),
+                        ("prove", "recompute a snapshot and print the proof that a wallet was counted"),
                         ("verify-all", "verify the latest snapshot of every realm in docs/data")):
         s = sub.add_parser(name, help=help_)
         if name == "verify-all":
@@ -689,11 +780,13 @@ def main(argv=None):
         s.add_argument("realm", help="realm path, e.g. gno.land/r/gnoswap/router")
         s.add_argument("--network", choices=NETWORKS, default="onyx")
         s.add_argument("--days", type=int, default=35, help="look-back window in days (default 35)")
-        s.add_argument("--to-height", type=int, help="end block (default: latest)", required=name == "verify")
+        s.add_argument("--to-height", type=int, help="end block (default: latest)", required=name in ("verify", "prove"))
+        if name == "prove":
+            s.add_argument("--wallet", required=True, help="the wallet to prove")
         s.add_argument("--no-funded", action="store_true", help="do not exclude wallets the team funded")
         s.add_argument("--footfall", help="Footfall realm path (default: the registry of --registry)")
         s.add_argument("-q", "--quiet", action="store_true")
-        if name != "verify":
+        if name not in ("verify", "prove"):
             s.add_argument("--from-height", type=int, help="start block (overrides --days)")
             s.add_argument("--team", default="", help="extra team wallets, comma-separated")
             s.add_argument("--no-chain-team", action="store_true", help="ignore the team declared on-chain")
@@ -712,7 +805,7 @@ def main(argv=None):
         # the realm stores only the team declared on-chain, so verify could not reproduce it
         p.error("attest uses the team declared on-chain; declare extra wallets with SetTeam first")
     log = None if a.quiet else (lambda s: print(s, file=sys.stderr))
-    if a.cmd == "verify":
+    if a.cmd in ("verify", "prove"):
         sys.exit(cmd_verify(a, log))
     cmd_report(a, log)
 

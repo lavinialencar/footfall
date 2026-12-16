@@ -24,6 +24,8 @@ These are plain functions: no transaction, no fee.
 | `SnapshotLine(network, path string, toHeight int64) string` | one snapshot as a single line of numbers, used by `verify` |
 | `SnapshotMethod(network, path string, toHeight int64) string` | the method a snapshot was computed with |
 | `SnapshotTeam(network, path string, toHeight int64) string` | the team declared when the snapshot was attested; `verify` recomputes with it |
+| `SnapshotRoot(network, path string, toHeight int64) string` | the Merkle root of the organic monthly-active wallets the snapshot counted; empty if none was attached |
+| `ProveCounted(network, path string, toHeight int64, wallet, proof string) bool` | whether `proof` shows that `wallet` is one of those counted wallets. False, never a panic, for a missing root or a malformed proof. `footfall.py prove` prints the proof |
 
 `SnapshotMethod(network, path, toHeight)` returns that snapshot's method string, so `verify` recomputes with the same options and notices when the team changed since.
 
@@ -49,6 +51,7 @@ These are plain functions: no transaction, no fee.
 | `Team` | the team declared when it was attested |
 | `SelfReported` | published by the realm's own namespace owner |
 | `CoAttestors` | other attestors that published identical numbers for the same range (v5) |
+| `WalletsRoot` | Merkle root of the organic monthly-active wallets, attached with `AttachRoot`; empty for older snapshots |
 | `Revoked`, `Disputes`, `Confirmed` | its status, the objections filed against it (each can be dismissed by the admin with a public reason), and who confirmed it |
 
 ## Write, as a transaction
@@ -60,14 +63,16 @@ These are plain functions: no transaction, no fee.
 | `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor, or the namespace owner for its own realm on the registry's network | publishes a snapshot; ranges must move forward. Owner snapshots are marked self-reported. In v5, a second attestor sending the same range co-signs it if every number and the hash match, and is refused otherwise |
 | `Confirm(network, path, toHeight, dataHash)` | anyone except the attestor, the registrant, the namespace owner and the declared team | a signed, public statement that the caller ran `verify` and got this hash; the realm cannot check that it did. Once per address, up to 20 |
 | `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |
+| `AttachRoot(network, path, toHeight, root)` | the address that published the snapshot | commits, once, to the exact set of organic monthly-active wallets it counted; refused when organic numbers were not measured, and the empty-set root only goes with zero |
+| `ChallengeTeamWallet(network, path, toHeight, wallet, proof)` | anyone | if `proof` shows that the snapshot counted, as organic, a wallet the same snapshot treats as team (a stored team wallet, the namespace owner, or the realm's own address), the realm files the dispute itself, marked proven. A proven dispute cannot be dismissed; only revoking the snapshot clears it. One per snapshot |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out, and a corrected one can replace it |
 | `Hide(network, path, reason)` | the admin | takes a realm off the leaderboard with a public reason; its page and history stay. An empty reason shows it again |
 | `Unregister(network, path)` | the admin | removes a realm that has no snapshots yet (a typo, or spam filling the registry); a realm with history can only be hidden |
-| `DismissDispute(network, path, toHeight, index, reason)` | the admin | marks a spam objection as dismissed, with a public reason, freeing one of the 10 open slots; the objection stays visible |
+| `DismissDispute(network, path, toHeight, index, reason)` | the admin | marks a spam objection as dismissed, with a public reason, freeing one of the 10 open slots; the objection stays visible. A proven dispute cannot be dismissed |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
 
-Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallCoAttested`, `FootfallAttestorSet`), so indexers and other tools can follow the registry without polling it.
+Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallCoAttested`, `FootfallAttestorSet`, `FootfallRootAttached`, `FootfallChallenged`), so indexers and other tools can follow the registry without polling it.
 
 ## Pages
 
@@ -88,3 +93,14 @@ Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants`. 
 | `Claim(id, network, path)` | the payout wallet, or the realm from its own code | pays the prize, or aborts with Footfall's reason |
 | `CloseRound(id)`, `Withdraw(amount)` | the admin | stops claims; sends unclaimed GNOT back |
 
+## Wallet tree
+
+`AttachRoot` commits to the organic monthly-active wallets as a Merkle tree. `realm/proof.gno` and `collector/footfall.py` build it the same way, and `realm/contract_test.gno` (generated from the collector) checks that every wallet the collector counts proves on-chain:
+
+- leaves: the wallet addresses, deduplicated and sorted as strings;
+- leaf = SHA-256(`0x00` || address as UTF-8), node = SHA-256(`0x01` || left || right), so a node can never pass as a leaf;
+- each level pairs nodes left to right, and an odd last node moves up unchanged (it is never paired with itself);
+- the root of an empty set is SHA-256(`footfall-wallets-v1:empty`);
+- a proof is the list of siblings from the leaf up, comma-separated, each `l` or `r` (the side the sibling sits on) followed by 64 hex characters; at most 32 steps.
+
+Wallets the team funded are excluded off-chain, from transfer history, so the realm cannot prove them; a declared team wallet, the namespace owner and the realm's own address it can.

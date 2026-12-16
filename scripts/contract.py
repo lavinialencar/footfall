@@ -2,8 +2,9 @@
 """Generates realm/contract_test.gno from the collector.
 
 Each case below is a set of calls run through the real collector code
-(compute, data_hash, method_string, attest_args). The generated Gno test
-signs the resulting Attest call against the realm and checks what it stored.
+(compute, data_hash, method_string, attest_args, wallets_root, wallets_proof). The generated Gno test
+signs the resulting Attest and AttachRoot calls against the realm, checks
+what it stored, and proves every counted wallet with the collector's proof.
 So if the collector ever emits arguments the realm refuses (the bug where a
 realm with no calls could not be attested), `gno test` fails.
 
@@ -62,7 +63,7 @@ def case_args(name, rows, measured):
     realm = f"gno.land/r/demo/contract-{name}"
     m["data_hash"] = ff.data_hash("onyx", realm, 1, 10, rows, team, funded)
     method = ff.method_string("onyx", 35, False, team)
-    return ff.attest_args("onyx", realm, (1, 10, "", "2026-12-15 12:00"), m, method)
+    return ff.attest_args("onyx", realm, (1, 10, "", "2026-12-15 12:00"), m, method), m["organic_mau_wallets"]
 
 
 def gno_lit(i, a):
@@ -86,7 +87,7 @@ def render():
            "func TestCollectorContract(cur realm, t *testing.T) {",
            "\ttesting.SetRealm(testing.NewUserRealm(Admin))"]
     for name, rows, measured, why in CASES:
-        args = case_args(name, rows, measured)
+        args, wallets = case_args(name, rows, measured)
         out.append("")
         out.append(f"\t// {name}: {why}")
         out.append(f"\tregister(cur, {json.dumps(args[1])})")
@@ -99,6 +100,17 @@ def render():
         out.append(f"\t\tuassert.Equal(t, int64({args[11]}), s.OrganicShare)")
         out.append(f"\t\tuassert.Equal(t, {json.dumps(args[16])}, s.DataHash)")
         out.append("\t}")
+        if wallets is not None:
+            # the wallets root the collector computes is accepted, and every
+            # counted wallet proves against it with the collector's proof
+            out.append(f"\tAttachRoot(cross(cur), {json.dumps(args[0])}, {json.dumps(args[1])}, 10, "
+                       f"{json.dumps(ff.wallets_root(wallets))})")
+            for w in wallets:
+                out.append(f"\tuassert.True(t, ProveCounted({json.dumps(args[0])}, {json.dumps(args[1])}, 10, "
+                           f"{json.dumps(w)}, {json.dumps(ff.wallets_proof(wallets, w))}))")
+            # a wallet the collector left out has no proof that works
+            out.append(f"\tuassert.False(t, ProveCounted({json.dumps(args[0])}, {json.dumps(args[1])}, 10, "
+                       f"{json.dumps(TEAM)}, \"\"))")
     out.append("}")
     return "\n".join(out) + "\n"
 

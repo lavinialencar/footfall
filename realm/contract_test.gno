@@ -24,6 +24,8 @@ func TestCollectorContract(cur realm, t *testing.T) {
 		uassert.Equal(t, int64(0), s.OrganicShare)
 		uassert.Equal(t, "c86468af32186c8c32ab03f4a0fa0a9449f483603085e70d9559428c5896374b", s.DataHash)
 	}
+	AttachRoot(cross(cur), "onyx", "gno.land/r/demo/contract-empty-measured", 10, "71b1043023af8251a3ba84a48c611255d25fa374df1e3418712fe201cee86dfb")
+	uassert.False(t, ProveCounted("onyx", "gno.land/r/demo/contract-empty-measured", 10, "g1team", ""))
 
 	// empty-unmeasured: no calls and no team: every organic number is NA
 	register(cur, "gno.land/r/demo/contract-empty-unmeasured")
@@ -48,6 +50,9 @@ func TestCollectorContract(cur realm, t *testing.T) {
 		uassert.Equal(t, int64(1000), s.OrganicShare)
 		uassert.Equal(t, "e8123d1339341ecc5f5e9460c2ffb60d874c0ec17bf6f978e4d8bcafda481e09", s.DataHash)
 	}
+	AttachRoot(cross(cur), "onyx", "gno.land/r/demo/contract-one-call", 10, "d7e3e51ca298ff72d8c5347be1df94bb589d2d4ec398b368438d2af2b761df22")
+	uassert.True(t, ProveCounted("onyx", "gno.land/r/demo/contract-one-call", 10, "g1alice", ""))
+	uassert.False(t, ProveCounted("onyx", "gno.land/r/demo/contract-one-call", 10, "g1team", ""))
 
 	// team-only: only the team and a wallet it funded: organic is zero, not NA
 	register(cur, "gno.land/r/demo/contract-team-only")
@@ -60,6 +65,8 @@ func TestCollectorContract(cur realm, t *testing.T) {
 		uassert.Equal(t, int64(0), s.OrganicShare)
 		uassert.Equal(t, "61f0b100f40c7aca3921cba6176418c2c69bc5f8462f53e3da324bed7ae56fb2", s.DataHash)
 	}
+	AttachRoot(cross(cur), "onyx", "gno.land/r/demo/contract-team-only", 10, "71b1043023af8251a3ba84a48c611255d25fa374df1e3418712fe201cee86dfb")
+	uassert.False(t, ProveCounted("onyx", "gno.land/r/demo/contract-team-only", 10, "g1team", ""))
 
 	// unmeasured: calls but no team: organic NA, other numbers real
 	register(cur, "gno.land/r/demo/contract-unmeasured")
@@ -84,4 +91,10 @@ func TestCollectorContract(cur realm, t *testing.T) {
 		uassert.Equal(t, int64(946), s.OrganicShare)
 		uassert.Equal(t, "9a8841123de09048d40fdcfbc7dc4fa72d9001960b7344bb9f3facc692ba20dd", s.DataHash)
 	}
+	AttachRoot(cross(cur), "onyx", "gno.land/r/demo/contract-busy", 10, "830880e3dd85daab361df23f005e8246d0017a9aca01cb84a60778b4fcc0e6fe")
+	uassert.True(t, ProveCounted("onyx", "gno.land/r/demo/contract-busy", 10, "g1alice", "ra200192a709b666a2b788b944a08ab24b8a5079a5e2ed72307ba3bd07167934a,r4c9dfc3bb0f0d88d0253d3b6aa29a0ad265c627cde3dc2e9fc0f71686e52f8c6"))
+	uassert.True(t, ProveCounted("onyx", "gno.land/r/demo/contract-busy", 10, "g1bob", "ld7e3e51ca298ff72d8c5347be1df94bb589d2d4ec398b368438d2af2b761df22,r4c9dfc3bb0f0d88d0253d3b6aa29a0ad265c627cde3dc2e9fc0f71686e52f8c6"))
+	uassert.True(t, ProveCounted("onyx", "gno.land/r/demo/contract-busy", 10, "g1bot", "rf0e45b0befd0d011768c47b3e5c76f9ab2cd2f6f5c222cebd7e0ac1884568116,l12f4aba938d8b8bd942a6531d43beed6160ff85c0a9dfec1e686b928a86d006e"))
+	uassert.True(t, ProveCounted("onyx", "gno.land/r/demo/contract-busy", 10, "g1carol", "ld3d51865500d5e99940098d2bc7f62ed944f4dadfadc9f915e85ab02b9e3c1a0,l12f4aba938d8b8bd942a6531d43beed6160ff85c0a9dfec1e686b928a86d006e"))
+	uassert.False(t, ProveCounted("onyx", "gno.land/r/demo/contract-busy", 10, "g1team", ""))
 }

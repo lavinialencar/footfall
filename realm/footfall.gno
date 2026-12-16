@@ -65,6 +65,7 @@ type Objection struct {
 	Reason        string
 	Dismissed     bool // set by the admin, with a public reason; the objection stays visible
 	DismissReason string
+	Proven        bool // filed by ChallengeTeamWallet after a proof checked here; cannot be dismissed
 }
 
 // Snapshot is one measurement of a realm over a block range.
@@ -92,6 +93,7 @@ type Snapshot struct {
 	Disputes     []Objection
 	Confirmed    []address // wallets that say they recomputed it and got the same hash
 	CoAttestors  []address // other attestors that published the identical snapshot
+	WalletsRoot  string    // Merkle root of the organic monthly-active wallets, see AttachRoot; "" if none
 }
 
 // Project is a registered realm on a network, with its team and history.
@@ -435,6 +437,9 @@ func DismissDispute(cur realm, network, path string, toHeight int64, index int, 
 	}
 	if index < 0 || index >= len(p.Snapshots[i].Disputes) {
 		panic("no such dispute")
+	}
+	if p.Snapshots[i].Disputes[index].Proven {
+		panic("a dispute proven on-chain cannot be dismissed: revoke the snapshot instead")
 	}
 	p.Snapshots[i].Disputes[index].Dismissed = true
 	p.Snapshots[i].Disputes[index].DismissReason = reason

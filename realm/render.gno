@@ -191,6 +191,10 @@ func renderProject(key string) string {
 					". Dismissed by the admin: " + text(d.DismissReason) + "\n\n")
 				continue
 			}
+			if d.Proven {
+				b.WriteString("**Disputed, proven on-chain** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) + "\n\n")
+				continue
+			}
 			b.WriteString("**Disputed** (" + p.Snapshots[i].Date + ") by `" + d.By.String() + "`: " + text(d.Reason) + "\n\n")
 		}
 	}
@@ -204,6 +208,11 @@ func renderProject(key string) string {
 		b.WriteString(", the realm's own namespace owner (self-reported)")
 	}
 	b.WriteString(".\n\n")
+	if s.WalletsRoot != "" {
+		b.WriteString("Wallets root `" + s.WalletsRoot + "`: the organic monthly-active wallets this snapshot counted. " +
+			"`ProveCounted` checks a wallet against it here, and `ChallengeTeamWallet` disputes the snapshot on its own " +
+			"if a team wallet is in the set.\n\n")
+	}
 	b.WriteString("    python3 collector/footfall.py verify " + p.Path + " --network " + p.Network +
 		" --registry " + HomeNetwork + " --to-height " + strconv.FormatInt(s.ToHeight, 10) + "\n\n")
 	b.WriteString("The collector recomputes the snapshot from the public indexer and compares every number and the hash. ")

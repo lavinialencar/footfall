@@ -153,5 +153,46 @@ class Network(unittest.TestCase):
             urllib.request.urlopen, ff.time.sleep = old_open, old_sleep
 
 
+class WalletTree(unittest.TestCase):
+    """The tree realm/proof.gno verifies. Vectors pinned in realm/proof_test.gno too."""
+
+    W = ["g1c", "g1a", "g1b", "g1d", "g1e"]
+    ROOT = "1d07a437e1d1b41de92b13d90d5bd62aa401c686a05a039439426c2ba3460391"
+
+    @staticmethod
+    def check(root, wallet, proof):
+        # an independent verifier, written from the spec, not from wallets_root
+        import hashlib
+        h = hashlib.sha256(b"\x00" + wallet.encode()).digest()
+        for st in filter(None, proof.split(",")):
+            sib = bytes.fromhex(st[1:])
+            h = hashlib.sha256(b"\x01" + (sib + h if st[0] == "l" else h + sib)).digest()
+        return h.hex() == root
+
+    def test_vectors(self):
+        self.assertEqual(ff.wallets_root(self.W), self.ROOT)
+        self.assertEqual(ff.wallets_root([]), ff.EMPTY_WALLETS_ROOT)
+        self.assertEqual(ff.EMPTY_WALLETS_ROOT, "71b1043023af8251a3ba84a48c611255d25fa374df1e3418712fe201cee86dfb")
+        # order and duplicates do not change the root
+        self.assertEqual(ff.wallets_root(sorted(self.W) + ["g1a"]), self.ROOT)
+
+    def test_every_size_proves_every_wallet(self):
+        for n in range(1, 18):
+            ws = [f"g1w{i:02d}" for i in range(n)]
+            root = ff.wallets_root(ws)
+            for w in ws:
+                proof = ff.wallets_proof(ws, w)
+                self.assertTrue(self.check(root, w, proof), (n, w))
+                self.assertFalse(self.check(root, "g1other", proof))
+        self.assertIsNone(ff.wallets_proof(self.W, "g1z"))
+
+    def test_compute_lists_organic_mau_wallets(self):
+        calls = [call("g1a", 1), call("g1b", 40), call("g1team", 2), call("g1c", 29)]
+        m = ff.compute(calls, NOW, team={"g1team"}, start=NOW - 60 * DAY)
+        self.assertEqual(m["organic_mau_wallets"], ["g1a", "g1c"])
+        self.assertEqual(len(m["organic_mau_wallets"]), m["organic_mau"])
+        self.assertIsNone(ff.compute(calls, NOW)["organic_mau_wallets"])
+
+
 if __name__ == "__main__":
     unittest.main()
