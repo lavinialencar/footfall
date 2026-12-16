@@ -11,8 +11,8 @@ Every row points to code, a test or something live you can open. Code links are 
 | What | Link |
 |---|---|
 | Registry on mainnet (v5, 28 realms: 12 mainnet, 16 Onyx) | [gno.land/r/g1gd6l…/footfall/v5](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5) |
-| Grants realm on mainnet | MAINNET_TODO `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants` |
-| Badge inside another realm, mainnet | MAINNET_TODO `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example` |
+| Grants realm on mainnet | [gno.land/r/g1gd6l…/footfall/grants](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants) |
+| Badge inside another realm, mainnet | [gno.land/r/g1gd6l…/footfall/example](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example) |
 | Live site | [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) |
 | Registry on Onyx (v4, 28 realms, 77 snapshots) | [onyx.testnets.gno.land/r/g1gd6l…/footfall/v4](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4) |
 | Demo video, 2:24 | [youtu.be/fFFDkpK-MR4](https://youtu.be/fFFDkpK-MR4) |
@@ -66,15 +66,16 @@ The hackathon page judges four criteria: technical quality, user appeal, creativ
 | Every function | [`docs/api.md`](docs/api.md) |
 | Video | [youtu.be/fFFDkpK-MR4](https://youtu.be/fFFDkpK-MR4) |
 
-## On-chain proof of the grants rule (mainnet)
+## The grants rule, case by case
 
-All three run on Footfall's own example realm; no third-party realm is touched. Three demo wallets that the Footfall wallet created and funded call `Visit` on it. Footfall counts them as 3 monthly actives and 0 organic, because the team funded them. Round A asks for 1 organic user and refuses. Round B has a bar of 0, so the dispute and payout path runs without real organic users; the Footfall wallet is the attestor, the grants admin and the payout wallet, so the prize goes back to it. The same flow runs as a golden test in [`grants/filetests/z_11_team_funded_walkthrough_filetest.gno`](grants/filetests/z_11_team_funded_walkthrough_filetest.gno).
+The grants realm and Footfall's own example realm are live on mainnet (links at the top). The live walkthrough with funded demo wallets was not run on mainnet: it needs about 2.2 GNOT more than the deploy left. Each case runs as a golden filetest on Gno v1.7.0 (mainnet's version) and v1.9.0-rc.2 in CI. No third-party realm is touched.
 
-| Case | Transaction |
+| Case | Filetest |
 |---|---|
-| Claim refused, below the bar (round A: 0 organic, the demo wallets were team-funded) | MAINNET_TODO |
-| Claim refused, snapshot disputed by an attestor (round B) | MAINNET_TODO |
-| Claim paid after the dispute was dismissed in public (round B) | MAINNET_TODO |
+| Team-funded demo wallets: 3 monthly actives, 0 organic, the claim is refused and the disputed round pays only after the dispute is dismissed in public | [`z_11_team_funded_walkthrough`](https://github.com/lavinialencar/footfall/blob/d9da337/grants/filetests/z_11_team_funded_walkthrough_filetest.gno) |
+| Claim refused, below the bar | [`z_5_below_bar`](https://github.com/lavinialencar/footfall/blob/d9da337/grants/filetests/z_5_below_bar_filetest.gno) |
+| Claim refused, snapshot disputed by an attestor | [`z_2_dispute_refuses`](https://github.com/lavinialencar/footfall/blob/d9da337/grants/filetests/z_2_dispute_refuses_filetest.gno) |
+| Claim paid after the dispute was dismissed | [`z_7_dismissed_dispute_pays`](https://github.com/lavinialencar/footfall/blob/d9da337/grants/filetests/z_7_dismissed_dispute_pays_filetest.gno) |
 
 ## Known limits
 
