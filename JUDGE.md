@@ -19,7 +19,8 @@ Every row points to code, a test or something live you can open. Code links are 
 | Claim | Evidence |
 |---|---|
 | Runs on mainnet's Gno, not only the testnet's | CI runs the whole suite on Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx): [run for c3a0e48](https://github.com/lavinialencar/footfall/actions/runs/49722550670), matrix in [`.github/workflows/test.yml`](https://github.com/lavinialencar/footfall/blob/c3a0e48/.github/workflows/test.yml) |
-| 83 tests | realm 32 unit + 16 filetests, grants 7 + 5 filetests, example realm 3, collector 20 ([`scripts/test.sh`](https://github.com/lavinialencar/footfall/blob/c3a0e48/scripts/test.sh)) |
+| 95 tests | realm 37 unit + 20 filetests, grants 7 + 5 filetests, example realm 3, collector 23 ([`scripts/test.sh`](https://github.com/lavinialencar/footfall/blob/3a3485f/scripts/test.sh)) |
+| Proof checked in Gno | Merkle root of counted wallets, `ProveCounted` and `ChallengeTeamWallet` in [`realm/proof.gno`](https://github.com/lavinialencar/footfall/blob/3a3485f/realm/proof.gno); a proven team wallet disputes the snapshot with no admin, and only `Revoke` clears it (filetests z_17 to z_20) |
 | Another realm acts on Footfall's numbers | `Claim` in [G:153](https://github.com/lavinialencar/footfall/blob/c3a0e48/grants/grants.gno#L153) calls `footfall.IsEligible` ([F:601](https://github.com/lavinialencar/footfall/blob/c3a0e48/realm/footfall.gno#L601)) and pays in GNOT or aborts with Footfall's reason. Filetests `grants/filetests/z_1_claim_pays`, `z_2_dispute_refuses`, `z_3_foreign_claim`, `z_5_below_bar` |
 | A dispute has a consequence | an open dispute makes `IsEligible` false until the admin dismisses it with a public reason or revokes the snapshot ([F:618](https://github.com/lavinialencar/footfall/blob/c3a0e48/realm/footfall.gno#L618)). `realm/filetests/z_8_dispute_blocks_eligibility`, `TestDisputeBlocksThePayout` |
 | Callers are checked with interrealm identity | `cur.Previous()` decides who may register, declare a team, attest or confirm. A realm can declare its own team from its own code (`TestRealmDeclaresItself`). Foreign realms are refused: `z_3_foreign_realm_attest`, `z_4_foreign_realm_team`, `z_5_foreign_realm_confirm`; a realm cannot confirm its own numbers (`TestRealmCannotConfirmItself`) |
@@ -66,7 +67,7 @@ Every row points to code, a test or something live you can open. Code links are 
 
 ## Known limits
 
-1. **Counting happens off-chain.** The collector reads the public indexer and computes the numbers; the realm cannot recount them. What the chain enforces: who may publish, the input hash, ordering, and that an open dispute blocks `IsEligible` and therefore any payout through it. Trust comes from anyone being able to recompute a snapshot and then `Confirm` or `Dispute` it.
+1. **Counting happens off-chain.** The collector reads the public indexer and computes the numbers; the realm cannot recount them. What the chain enforces: who may publish, the input hash, ordering, the Merkle proof that a wallet was counted, an automatic dispute when a counted wallet is a declared team wallet, and that an open dispute blocks `IsEligible` and therefore any payout through it. Wallets the team funded are still found off-chain, from transfer history. Trust comes from anyone being able to recompute a snapshot and then `Confirm` or `Dispute` it.
 2. **Attestors are appointed by the admin.** Self-reported numbers are shown apart and are never eligible.
 3. **A confirmation is a public claim by that wallet, not a proof.**
 4. **Only direct calls (`MsgCall`) count**, the same rule as the Builder Retention Prize. Realms reached through other realms or `MsgRun` look smaller than they are.

@@ -19,7 +19,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **83** (realm 32 plus 16 golden filetests, grants realm 7 plus 5 filetests, example realm 3, collector 20), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **95** (realm 37 plus 20 golden filetests, grants realm 7 plus 5 filetests, example realm 3, collector 23), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realm uses `gno.land/p/nt`, the collector only the Python standard library |
 
@@ -51,7 +51,7 @@ Weekly snapshots show the trend a single number hides: **the GnoSwap launchpad l
 
 <img src="docs/assets/trust.svg" alt="Four steps: commit a hash of the input, recompute it with verify, dispute on-chain if it does not match, revoke and strike out a bad snapshot." width="100%">
 
-A realm cannot read the transaction history of other realms, so the counting has to happen off-chain. You do not have to take the attestor's word for it:
+A realm cannot read the transaction history of other realms, so the counting has to happen off-chain. You do not have to take the attestor's word for it. Each snapshot can carry a Merkle root of the wallets it counted as organic: anyone can prove in Gno that a wallet was counted (`ProveCounted`), and if that wallet belongs to the declared team, `ChallengeTeamWallet` marks the snapshot disputed on-chain with no admin involved. Beyond that:
 
 1. **Every snapshot commits to its input.** `dataHash` is the SHA-256 of the exact list of calls (height, tx, message, caller, function), the team and the funded wallets. Same chain data, same hash.
 2. **Anyone can recompute it.** `footfall.py verify` reads the snapshot from the realm, rebuilds it from the public indexer and compares every field and the hash. [See it step by step.](docs/verify.md)
