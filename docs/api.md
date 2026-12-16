@@ -17,8 +17,10 @@ These are plain functions: no transaction, no fee.
 | `MAUs(network, path string, n int) []int64` | monthly active wallets of up to `n` newest snapshots that are not revoked, oldest first |
 | `Team(network, path string) string` | the declared team wallets, comma-separated |
 | `IsRegistered(network, path string) bool` | whether the realm is in the registry |
-| `IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64) (bool, string)` | whether the latest attested snapshot can back a payout, and why not: not measured, only self-reported, team not declared, below a minimum, or an open dispute. A minimum of 0 skips that check |
-| `OrganicSummary(network, path string) string` | the latest attested snapshot as `key=value` fields: `to`, `date`, `organicMAU`, `organicUsers`, `retentionW1`, `openDisputes`, `confirmations` (`-1` is not measured); empty when nothing is attested |
+| `IsEligible(network, path string, minOrganicMAU, minRetentionPermille int64) (bool, string)` | whether the latest attested snapshot can back a payout, and why not: not measured, only self-reported, organic numbers not measured (named namespace with no declared team), below a minimum, no wallets root attached, or a dispute filed by an attestor or proven on-chain. Free-text disputes from other addresses do not block. A minimum of 0 skips that check |
+| `OrganicSummary(network, path string) string` | the latest attested snapshot as `key=value` fields: `to`, `date`, `organicMAU`, `organicUsers`, `retentionW1`, `openDisputes`, `blockingDisputes`, `confirmations`, `root` (`yes` or `no`; `-1` is not measured); empty when nothing is attested |
+| `LatestAttested(network, path string) (Snapshot, bool)` | the newest snapshot published by an attestor and not revoked: the one `IsEligible` judges |
+| `OwnerSlots() (used, limit int)` | how many realms namespace owners registered, and the cap. Attestors are not counted |
 | `IsAttestor(addr address) bool` | whether an address may publish snapshots |
 | `Count() int` | number of registered projects |
 | `SnapshotLine(network, path string, toHeight int64) string` | one snapshot as a single line of numbers, used by `verify` |
@@ -58,40 +60,44 @@ These are plain functions: no transaction, no fee.
 
 | Function | Who can call it | What it does |
 |---|---|---|
-| `Register(network, path)` | an attestor; or, on the network the registry runs on, whoever controls the realm: the address in `gno.land/r/<address>/...`, or the realm itself calling from its own code (named namespaces too) | adds a realm to the registry; a namespace owner can register up to 10 |
+| `Register(network, path)` | an attestor; or, on the network the registry runs on, whoever controls the realm: the address in `gno.land/r/<address>/...`, or the realm itself calling from its own code (named namespaces too) | adds a realm to the registry. A namespace owner can register up to 10, and all owners together up to a cap (500, raised by the admin with `SetOwnerCap`); attestors are never counted or blocked |
 | `SetTeam(network, path, wallets)` | the same | declares up to 20 team wallets, comma-separated, duplicates dropped; once the realm's controller has declared it, only the controller can change it |
 | `Attest(network, path, from, to, date, calls, users, wau, mau, organicUsers, organicMAU, organicShare, retentionW1, top1Share, topFuncs, method, dataHash)` | an attestor, or the namespace owner for its own realm on the registry's network | publishes a snapshot; ranges must move forward. Owner snapshots are marked self-reported. In v5, a second attestor sending the same range co-signs it if every number and the hash match, and is refused otherwise |
 | `Confirm(network, path, toHeight, dataHash)` | anyone except the attestor, the registrant, the namespace owner and the declared team | a signed, public statement that the caller ran `verify` and got this hash; the realm cannot check that it did. Once per address, up to 20 |
-| `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot; one per address, up to 10; no links |
-| `AttachRoot(network, path, toHeight, root)` | the address that published the snapshot | commits, once, to the exact set of organic monthly-active wallets it counted; refused when organic numbers were not measured, and the empty-set root only goes with zero |
-| `ChallengeTeamWallet(network, path, toHeight, wallet, proof)` | anyone | if `proof` shows that the snapshot counted, as organic, a wallet the same snapshot treats as team (a stored team wallet, the namespace owner, or the realm's own address), the realm files the dispute itself, marked proven. A proven dispute cannot be dismissed; only revoking the snapshot clears it. One per snapshot |
+| `Dispute(network, path, toHeight, reason)` | anyone | files an objection against one snapshot, shown on its page; one per address; no links. An attestor's objection blocks `IsEligible`; anyone else's does not. Up to 10 open objections from non-attestors; attestors are never capped |
+| `AttachRoot(network, path, toHeight, root)` | the address that published the snapshot, or a co-signer | commits, once, to the exact set of organic monthly-active wallets it counted; refused when organic numbers were not measured, and the empty-set root only goes with zero. A co-signer with a different root is refused. `IsEligible` needs a root |
+| `ChallengeTeamWallet(network, path, toHeight, wallet, proof)` | anyone | if `proof` shows that the snapshot counted, as organic, a wallet the same snapshot treats as team (a stored team wallet, the namespace owner, or the realm's own address), the realm files the dispute itself, marked proven. A proven dispute cannot be dismissed; it stops counting when the snapshot is revoked or a newer one is attested. One per snapshot, never stopped by the cap; revoked snapshots cannot be challenged |
 | `Revoke(network, path, toHeight)` | the admin | withdraws a snapshot; it stays visible, struck out, and a corrected one can replace it |
 | `Hide(network, path, reason)` | the admin | takes a realm off the leaderboard with a public reason; its page and history stay. An empty reason shows it again |
 | `Unregister(network, path)` | the admin | removes a realm that has no snapshots yet (a typo, or spam filling the registry); a realm with history can only be hidden |
-| `DismissDispute(network, path, toHeight, index, reason)` | the admin | marks a spam objection as dismissed, with a public reason, freeing one of the 10 open slots; the objection stays visible. A proven dispute cannot be dismissed |
+| `DismissDispute(network, path, toHeight, index, reason)` | the admin | marks an objection as dismissed, with a public reason, freeing a slot and unblocking `IsEligible` if it was an attestor's; the objection stays visible. A proven dispute cannot be dismissed |
 | `SetAttestor(addr, allowed)` | the admin | adds or removes an attestor |
+| `SetOwnerCap(n)` | the admin | sets how many realms namespace owners can register in total; never below the number already registered |
 | `TransferAdmin(newAdmin)` | the admin | hands over the admin role |
 
-Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallCoAttested`, `FootfallAttestorSet`, `FootfallRootAttached`, `FootfallChallenged`), so indexers and other tools can follow the registry without polling it.
+Every write emits an event (`FootfallRegistered`, `FootfallTeamSet`, `FootfallAttested`, `FootfallDisputed`, `FootfallConfirmed`, `FootfallRevoked`, `FootfallHidden`, `FootfallDismissed`, `FootfallCoAttested`, `FootfallAttestorSet`, `FootfallRootAttached`, `FootfallChallenged`, `FootfallUnregistered`, `FootfallCapSet`), so indexers and other tools can follow the registry without polling it.
 
 ## Pages
 
 | Path | Shows |
 |---|---|
-| `/r/.../footfall/v4` | the leaderboard in three parts: attested realms with a known team, by organic monthly active wallets; realms without one, by monthly active wallets; then self-reported realms, never ranked against attested ones. Hidden realms are left out. ⚠ marks a warning, ⚑ open disputes, ✓ confirmations, `self` a self-reported snapshot |
+| `/r/.../footfall/v4` | the leaderboard in three parts: attested realms with a known team, by organic monthly active wallets; realms without one, by monthly active wallets; then self-reported realms, never ranked against attested ones. Each table shows the top 25; realms with no snapshot yet are only counted. Hidden realms are left out. ⚠ marks a warning, ⚑ open disputes, ✓ confirmations, `self` a self-reported snapshot |
 | `/r/.../footfall/v4:onyx:gno.land/r/ns/app` | one realm: latest numbers, warnings, functions, weekly history, disputes, and how to verify |
 
 ## Grants realm
 
-Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants`. It holds GNOT sent to its package address and pays prizes only to realms `IsEligible` accepts.
+Package: `gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/grants`. It holds GNOT sent to its package address and pays prizes only to realms `IsEligible` accepts, each round from its own reserve.
 
 | Function | Who | What it does |
 |---|---|---|
-| `OpenRound(name, minOrganicMAU, minRetentionPermille, prize) int` | the admin | opens a round; the prize is in ugnot |
+| `OpenRound(name, minOrganicMAU, minRetentionPermille, prize) int` | the admin | opens a round at the current block; the prize is in ugnot |
+| `Fund(id, amount)` | the admin | reserves `amount` ugnot of the realm's unreserved balance for the round; send the GNOT to the realm's address first |
 | `Enter(id, network, path, payout)` | the admin | enters a realm registered on Footfall, with the wallet its prize goes to |
 | `Check(id, network, path) (bool, string)` | anyone, read-only | whether the realm would be paid now, and why |
-| `Claim(id, network, path)` | the payout wallet, or the realm from its own code | pays the prize, or aborts with Footfall's reason |
-| `CloseRound(id)`, `Withdraw(amount)` | the admin | stops claims; sends unclaimed GNOT back |
+| `Claim(id, network, path)` | the payout wallet, or the realm from its own code | pays the prize from the round's reserve, or aborts with Footfall's reason. The snapshot must cover blocks after the round opened (on another network: be published after it) |
+| `CloseRound(id)` | the admin | stops claims and releases what is left of the round's reserve |
+| `Withdraw(amount)` | the admin | sends GNOT no round reserved back to the admin; reserved money cannot be withdrawn |
+| `TransferAdmin(newAdmin)` | the admin | hands over the grants admin role |
 
 ## Wallet tree
 

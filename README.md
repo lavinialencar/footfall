@@ -19,7 +19,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **95** (realm 37 plus 20 golden filetests, grants realm 7 plus 5 filetests, example realm 3, collector 23), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **106** (realm 43 plus 22 golden filetests, grants realm 10 plus 5 filetests, example realm 3, collector 23), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realm uses `gno.land/p/nt`, the collector only the Python standard library |
 
@@ -55,7 +55,7 @@ A realm cannot read the transaction history of other realms, so the counting has
 
 1. **Every snapshot commits to its input.** `dataHash` is the SHA-256 of the exact list of calls (height, tx, message, caller, function), the team and the funded wallets. Same chain data, same hash.
 2. **Anyone can recompute it.** `footfall.py verify` reads the snapshot from the realm, rebuilds it from the public indexer and compares every field and the hash. [See it step by step.](docs/verify.md)
-3. **Checks live on-chain, both ways.** Anyone who recomputes a snapshot and gets the same hash can say so with `Confirm`; the leaderboard shows ✓ and the count. A confirmation is a public claim by that wallet, not a proof. Objections live on-chain too: `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts. When the history is full, the oldest snapshot without an open objection goes first, so new snapshots cannot push a disputed one off the page.
+3. **Checks live on-chain, both ways.** Anyone who recomputes a snapshot and gets the same hash can say so with `Confirm`; the leaderboard shows ✓ and the count. A confirmation is a public claim by that wallet, not a proof. Objections live on-chain too: `Dispute` puts the objection on the realm's page, next to the snapshot. The leaderboard flags a disputed snapshot with ⚑ and the number of objections, one per address. A revoked snapshot stays visible, struck out, and no longer counts. When the history is full, the oldest snapshot without an open objection goes first, so new snapshots cannot push a disputed one off the page, and the newest snapshot is always kept, so objections cannot freeze the history either.
 4. **The team list is declared, in public.** A realm declares its own team with `SetTeam`, either signed by the address in `gno.land/r/<address>/...` or called from the realm's own code, which works for named namespaces such as `gno.land/r/gnoswap/...` too. Once a realm has declared it, an attestor cannot overwrite it. For realms that never declare, an attestor can record the team its builders publish, visible on the realm's page. When no team is known, organic numbers say **n/a** instead of a flattering 100%, and the realm is listed apart: not declaring a team never ranks a realm above one that did.
 
 ## Show your traction in your own realm
@@ -101,12 +101,12 @@ A badge shows numbers. A realm that moves money needs a yes or no it can enforce
 
 ```go
 ok, why := footfall.IsEligible("mainnet", "gno.land/r/you/app", 20, 200)
-// false "the snapshot ending at block 1861186 has 1 open dispute(s)"
+// false "the snapshot ending at block 1861186 has 1 open dispute(s) from an attestor or proven on-chain"
 ```
 
-It reads the latest snapshot an attestor published and says no, with the reason, when nobody has measured the realm, when only the owner's own numbers exist, when the team is not declared, when organic monthly actives or week-1 retention are under the bar, or when the snapshot has an open dispute. A dispute has a cost on-chain: the realm is not paid until the admin dismisses the objection with a public reason or revokes the snapshot.
+It reads the latest snapshot an attestor published and says no, with the reason, when nobody has measured the realm, when only the owner's own numbers exist, when organic numbers were not measured (a realm in a named namespace with no declared team; in an address namespace the owner counts as the team), when organic monthly actives or week-1 retention are under the bar, when no wallets root is attached, or when the snapshot has a dispute that counts. Two kinds count: one filed by an attestor, which holds until the admin dismisses it with a public reason, and one proven on-chain with `ChallengeTeamWallet`, which the admin cannot dismiss. A free-text dispute from any other address stays on the page for an attestor to check, but cannot veto a payout by itself, so ten throwaway wallets cannot block a prize.
 
-The [grants realm](grants/grants.gno), at `footfall/grants`, is the reference consumer: a builder-prize round with a bar and a prize in GNOT. Its `Claim` calls `IsEligible` and either pays the realm's payout wallet or aborts with Footfall's reason. Only the payout wallet, or the realm itself from its own code, can claim. Its [filetests](grants/filetests) show a payment, a refusal for a dispute, one for a low bar and one for a foreign realm.
+The [grants realm](grants/grants.gno), at `footfall/grants`, is the reference consumer: a builder-prize round with a bar and a prize in GNOT. Its `Claim` calls `IsEligible` and either pays the realm's payout wallet or aborts with Footfall's reason. Only the payout wallet, or the realm itself from its own code, can claim. The admin reserves each round's prize money with `Fund`; a round pays only from its own reserve, `Withdraw` cannot take reserved money, and a claim needs a snapshot of blocks after the round opened, so an old measurement cannot collect a new prize. Its [filetests](grants/filetests) show a payment, a refusal for a dispute, one for a low bar and one for a foreign realm.
 
 ## Try it in one minute
 
@@ -233,7 +233,7 @@ The Builder Retention Prize thresholds used in the milestone check come from the
 
 ```
 realm/              the Footfall realm (Gno): registry, snapshots, disputes, read API, pages
-realm/filetests/    16 golden filetests: events, pages, permissions, disputes, eligibility
+realm/filetests/    22 golden filetests: events, pages, permissions, disputes, eligibility, proofs
 grants/             a prize realm that pays only realms IsEligible accepts
 showcase/           a realm that imports Footfall and renders badges and trends
 collector/          footfall.py (report, attest, verify) and its tests
@@ -250,12 +250,12 @@ scripts/contract.py generates realm/contract_test.gno from the collector
 ## Develop
 
 ```bash
-scripts/test.sh   # realm (32 tests, 16 filetests), grants (7, 5 filetests), example realm (3), collector (20), plus gno lint
+scripts/test.sh   # realm (43 tests, 22 filetests), grants (10, 5 filetests), example realm (3), collector (23), plus gno lint
 ```
 
 The collector and the realm are written in two languages, so a mismatch between them only shows up when a real transaction fails. `scripts/contract.py` closes that gap: it runs edge cases (no calls, only the team, unmeasured, a busy realm with a bot) through the collector's own code and writes the resulting `Attest` calls into `realm/contract_test.gno`, which `gno test` signs against the realm. CI also fails if that file is out of date with the collector.
 
-The golden filetests in `realm/filetests/` and `grants/filetests/` pin what other tools and judges read: the events `Register` and `Attest` emit, the markdown of the home and realm pages, the exact error a foreign realm gets when it calls `Attest`, `SetTeam` or `Confirm`, eviction that never drops a disputed snapshot, and every reason `IsEligible` can give. A change to any of them shows up as a diff in review.
+The golden filetests in `realm/filetests/` and `grants/filetests/` pin what other tools and judges read: the events `Register` and `Attest` emit, the markdown of the home and realm pages, the exact error a foreign realm gets when it calls `Attest`, `SetTeam` or `Confirm`, eviction that never drops a disputed snapshot nor the newest one, and every reason `IsEligible` can give. A change to any of them shows up as a diff in review.
 
 The pages offer each call as a gnoweb action link (`gno.land/p/moul/txlink/v0`), next to the plain command for the CLI. Text that users write, such as dispute reasons, goes through the official sanitizer (`gno.land/p/nt/markdown/sanitize/v0`) before it is rendered, so it cannot turn into a link or formatting.
 
