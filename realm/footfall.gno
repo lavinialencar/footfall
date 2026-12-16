@@ -639,7 +639,7 @@ func TransferAdmin(cur realm, newAdmin address) {
 	}
 }
 
-// IsAttestor reports whether addr may publish snapshots. The admin always may.
+// IsAttestor reports whether addr is an attestor; the admin always is. A suspension still bars it from one realm.
 func IsAttestor(addr address) bool {
 	return admin.OwnedBy(addr) || attestors.Has(addr.String())
 }

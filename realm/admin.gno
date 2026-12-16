@@ -6,7 +6,8 @@ import (
 )
 
 // Admin is the address that deploys Footfall. It can add and remove attestors,
-// revoke snapshots, and can always attest. For local development with gnodev,
+// revoke snapshots, and attest like an attestor, including the suspension a
+// proven dispute brings (see Suspension). For local development with gnodev,
 // swap in the test1 key: g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5.
 const Admin address = "g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt"
 
