@@ -1,6 +1,7 @@
 package example
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -28,6 +29,15 @@ func TestRenderWithData(cur realm, t *testing.T) {
 	out := Render("")
 	uassert.True(t, strings.Contains(out, "Footfall: **30** monthly active (**29** organic)"))
 	uassert.True(t, strings.Contains(out, "`▁█▅ 30`"))
+}
+
+func TestVisit(cur realm, t *testing.T) {
+	before := visits
+	Visit(cross(cur))
+	Visit(cross(cur))
+	uassert.Equal(t, before+2, visits)
+	want := "Visits recorded by `Visit`: " + strconv.FormatInt(before+2, 10)
+	uassert.True(t, strings.Contains(Render(""), want))
 }
 
 func TestSparkline(t *testing.T) {

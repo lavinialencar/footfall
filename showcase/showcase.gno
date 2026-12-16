@@ -15,6 +15,21 @@ var tracked = [][2]string{
 	{"onyx", "gno.land/r/gnoland/wugnot"},
 	{"mainnet", "gno.land/r/gnoswap/router"},
 	{"mainnet", "gno.land/r/gnoswap/gns"},
+	{"mainnet", self},
+}
+
+// self is this realm's own path: its badge shows the usage of Visit below.
+const self = "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/example"
+
+// visits counts calls to Visit.
+var visits int64
+
+// Visit records one visit. It is the only call this realm takes, so it is the
+// usage Footfall measures here. The walkthrough on mainnet calls it from demo
+// wallets the team funded, and Footfall leaves those wallets out of the
+// organic numbers.
+func Visit(cur realm) {
+	visits++
 }
 
 func Render(_ string) string {
@@ -30,6 +45,7 @@ func Render(_ string) string {
 			b.WriteString("Monthly active, last snapshots: `" + line + "`\n\n")
 		}
 	}
+	b.WriteString("Visits recorded by `Visit`: " + strconv.FormatInt(visits, 10) + "\n")
 	return b.String()
 }
 

@@ -19,7 +19,7 @@ Every row points to code, a test or something live you can open. Code links are 
 | Claim | Evidence |
 |---|---|
 | Runs on mainnet's Gno, not only the testnet's | CI runs the whole suite on Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx): [all runs](https://github.com/lavinialencar/footfall/actions/workflows/test.yml), matrix in [`.github/workflows/test.yml`](https://github.com/lavinialencar/footfall/blob/d4abbf6/.github/workflows/test.yml) |
-| 152 tests | realm 61 unit + 25 filetests, grants 16 + 10 filetests, example realm 3, collector 37. Property tests on the wallets tree in Gno and Python (every leaf of trees of 1 to 64 wallets proven; forged, side-swapped, reordered and borrowed proofs refused), `IsEligible` checked against every reason, grants reserves checked after every operation of a season ([`scripts/test.sh`](https://github.com/lavinialencar/footfall/blob/d4abbf6/scripts/test.sh)) |
+| 154 tests | realm 61 unit + 25 filetests, grants 16 + 11 filetests, example realm 4, collector 37. Property tests on the wallets tree in Gno and Python (every leaf of trees of 1 to 64 wallets proven; forged, side-swapped, reordered and borrowed proofs refused), `IsEligible` checked against every reason, grants reserves checked after every operation of a season ([`scripts/test.sh`](https://github.com/lavinialencar/footfall/blob/d4abbf6/scripts/test.sh)) |
 | Proof checked in Gno | Merkle root of counted wallets, `ProveCounted` and `ChallengeTeamWallet` in [`realm/proof.gno`](https://github.com/lavinialencar/footfall/blob/d4abbf6/realm/proof.gno); a proven team wallet disputes the snapshot with no admin. The admin cannot dismiss that dispute; it stops counting only when the snapshot is revoked or a newer one is attested (filetests z_17 to z_20 and z_25). Revoked snapshots are never proven against ([`liveIndex`, proof.gno:98](https://github.com/lavinialencar/footfall/blob/d4abbf6/realm/proof.gno#L98), `TestRevokedSnapshotIsNotProven`) |
 | Another realm acts on Footfall's numbers | `Claim` in [G:211](https://github.com/lavinialencar/footfall/blob/d4abbf6/grants/grants.gno#L211) calls `footfall.IsEligible` ([F:682](https://github.com/lavinialencar/footfall/blob/d4abbf6/realm/footfall.gno#L682)) and pays in GNOT or aborts with Footfall's reason. Each round pays only from the reserve `Fund` set aside for it ([G:114](https://github.com/lavinialencar/footfall/blob/d4abbf6/grants/grants.gno#L114)); `Withdraw` cannot touch a reserve ([G:243](https://github.com/lavinialencar/footfall/blob/d4abbf6/grants/grants.gno#L243)); a claim needs a snapshot of blocks after the round opened ([G:151](https://github.com/lavinialencar/footfall/blob/d4abbf6/grants/grants.gno#L151)). Tests `TestEachRoundPaysFromItsOwnReserve`, `TestOldSnapshotsDoNotPay`, `TestTransferAdmin`, `TestReservesCoverPromisesAfterEveryStep`, `TestWithdrawNeverTouchesAReserve`. Filetests `grants/filetests/z_1_claim_pays`, `z_2_dispute_refuses`, `z_3_foreign_claim`, `z_5_below_bar`, `z_6_withdraw_keeps_reserve`, `z_7_dismissed_dispute_pays`, `z_8_old_snapshot_refused`, `z_9_reserve_used_up`, `z_10_paid_once` |
 | A dispute has a consequence, and cannot be used to grief | a dispute from an attestor, or one proven on-chain, makes `IsEligible` false ([F:699](https://github.com/lavinialencar/footfall/blob/d4abbf6/realm/footfall.gno#L699)). A free-text dispute from any other address shows on the page but cannot veto a payout, and filling the cap of 10 never locks out an attestor or a proof. `z_8_dispute_blocks_eligibility`, `z_22_sybil_disputes_cannot_veto`, `TestDisputeBlocksThePayout`, `TestProvenDisputeIgnoresTheCap` |
@@ -60,11 +60,13 @@ Every row points to code, a test or something live you can open. Code links are 
 
 ## On-chain proof of the grants rule (mainnet)
 
+All three run on Footfall's own example realm; no third-party realm is touched. Three demo wallets that the Footfall wallet created and funded call `Visit` on it. Footfall counts them as 3 monthly actives and 0 organic, because the team funded them. Round A asks for 1 organic user and refuses. Round B has a bar of 0, so the dispute and payout path runs without real organic users; the Footfall wallet is the attestor, the grants admin and the payout wallet, so the prize goes back to it. The same flow runs as a golden test in [`grants/filetests/z_11_team_funded_walkthrough_filetest.gno`](grants/filetests/z_11_team_funded_walkthrough_filetest.gno).
+
 | Case | Transaction |
 |---|---|
-| Claim refused, snapshot disputed | MAINNET_TODO |
-| Claim refused, below the bar | MAINNET_TODO |
-| Claim paid | MAINNET_TODO |
+| Claim refused, below the bar (round A: 0 organic, the demo wallets were team-funded) | MAINNET_TODO |
+| Claim refused, snapshot disputed by an attestor (round B) | MAINNET_TODO |
+| Claim paid after the dispute was dismissed in public (round B) | MAINNET_TODO |
 
 ## Known limits
 
