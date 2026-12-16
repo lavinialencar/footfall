@@ -16,7 +16,7 @@ Every row points to code, a test or something live you can open. Code links are 
 | `IsEligible` answering live on mainnet | [wbubble: true, 36 organic monthly actives, wallets root attached](https://gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5$help&func=IsEligible&network=mainnet&path=gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/wbubble&minOrganicMAU=1&minRetentionPermille=0), same for bubblerumble6 (20) To see the answer without a wallet: `curl -s "https://rpc.gno.land/abci_query?path=%22vm/qeval%22&data=%22$(printf '%s' 'gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5.IsEligible("mainnet","gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/wbubble",1,0)' \| base64 \| tr -d '\n')%22" \| grep -o '"Data": *"[^"]*"' \| cut -d'"' -f4 \| base64 -d` prints `(true bool)` and the reason. |
 | Live site | [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) |
 | Registry on Onyx (v4, 28 realms, 77 snapshots) | [onyx.testnets.gno.land/r/g1gd6l…/footfall/v4](https://onyx.testnets.gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v4) |
-| Demo video, 2:24 | [youtu.be/fFFDkpK-MR4](https://youtu.be/fFFDkpK-MR4) |
+| Demo video, 2:24 | [youtu.be/0aFmv5Hbl_0](https://youtu.be/0aFmv5Hbl_0) |
 
 The hackathon page judges four criteria: technical quality, user appeal, creativity, and docs and demo. The sections below follow that order.
 
@@ -65,7 +65,7 @@ The hackathon page judges four criteria: technical quality, user appeal, creativ
 | How it counts | [`docs/method.md`](docs/method.md) |
 | How to check any number yourself | [`docs/verify.md`](docs/verify.md) |
 | Every function | [`docs/api.md`](docs/api.md) |
-| Video | [youtu.be/fFFDkpK-MR4](https://youtu.be/fFFDkpK-MR4) |
+| Video | [youtu.be/0aFmv5Hbl_0](https://youtu.be/0aFmv5Hbl_0) |
 
 ## The grants rule, case by case
 
