@@ -135,3 +135,34 @@ func TestProvenDisputeIgnoresTheCap(cur realm, t *testing.T) {
 	ok, _ = IsEligible(net, app, 0, 0)
 	uassert.False(t, ok)
 }
+
+// The home page keeps only the top topN of each table, highest first, with
+// ties in registry order, whatever order the registry walk meets them in.
+func TestLeaderboardKeepsTopN(t *testing.T) {
+	for _, order := range []string{"ascending", "descending", "tied"} {
+		var r ranked
+		for i := 0; i < topN+15; i++ {
+			rank := int64(i)
+			switch order {
+			case "descending":
+				rank = int64(topN + 15 - i)
+			case "tied":
+				rank = 7
+			}
+			r.add(&Project{Path: strconv.Itoa(i)}, rank)
+		}
+		uassert.Equal(t, topN, len(r.rows), order)
+		for i := 1; i < len(r.ranks); i++ {
+			uassert.True(t, r.ranks[i-1] >= r.ranks[i], order)
+		}
+		switch order {
+		case "ascending":
+			uassert.Equal(t, int64(topN+14), r.ranks[0])
+		case "descending":
+			uassert.Equal(t, int64(topN+15), r.ranks[0])
+		case "tied":
+			uassert.Equal(t, "0", r.rows[0].Path)
+			uassert.Equal(t, strconv.Itoa(topN-1), r.rows[topN-1].Path)
+		}
+	}
+}

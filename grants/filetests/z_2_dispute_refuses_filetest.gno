@@ -1,6 +1,7 @@
 // PKGPATH: gno.land/r/demo/main
 
-// One open dispute on the latest snapshot stops the payment, with the reason.
+// A dispute from an attestor on the latest snapshot stops the payment, with
+// the reason. A dispute from any other address would not.
 package main
 
 import (
