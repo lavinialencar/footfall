@@ -7,7 +7,7 @@
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
 
-**Live site:** [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) shows every tracked realm, its weekly history and its prize check, rebuilt from the registries on chain every six hours.
+**Live site:** [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) shows every tracked realm, its weekly history and its prize check, rebuilt from the registries on chain every six hours. A realm's owner can [add it in two wallet signatures](https://lavinialencar.github.io/footfall/#/add) (`Register`, then `SetTeam`) from Adena, with prefilled gnoweb links and `gnokey` commands as fallbacks.
 
 **For judges:** [JUDGE.md](JUDGE.md) maps each judging criterion to code, tests and live links.
 
@@ -16,6 +16,8 @@
 **Footfall is product analytics for Gno.land realms.** It reads the calls a realm received from the public indexer, counts the wallets behind them, checks whether they come back, and separates outside users from the team's own wallets. The result is published on-chain, where any realm can display it and anyone can recompute it.
 
 It works on **any realm, on testnet or mainnet, with no change to its code**, over any block range back to the realm's first call. Published snapshots use a 35-day window.
+
+**Limits, up front:** the counting runs off chain, in an open collector anyone can rerun; snapshots cover 35 days of direct `MsgCall` messages; funding is traced one hop; one attestor publishes on mainnet today; and a realm whose owner has not declared a team with `SetTeam` leaves out only the owner and the wallets it funded, so its organic count is an upper bound. The site labels those realms **Team: owner only**. [All limits](#known-limits).
 
 | Live now | |
 |---|---|

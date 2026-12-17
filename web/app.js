@@ -61,9 +61,15 @@ function callsBadge(s) {
   if (!s || s.organic_share === NA) return '<span class="st nm2">Not measured</span>';
   return s.organic_share >= 500 ? '<span class="st org">Mostly organic</span>' : '<span class="st team">Mostly team calls</span>';
 }
+// Team size the collector used, from the method string ("team=N:hash"). 1 means only the namespace owner.
+const teamSize = (s) => { const m = /team=(\d+)/.exec((s && s.method) || ""); return m ? +m[1] : 0; };
+const ownerOnly = (s) => s && organic(s) !== NA && teamSize(s) <= 1;
+const OWNER_ONLY_TIP = "No team declared on chain: only the namespace owner and the wallets it funded are left out, so the organic count is an upper bound until the owner runs SetTeam.";
 function trustBadges(s, withAttested) {
   if (!s) return '<span class="st nm2">No snapshot</span>';
   const out = [];
+  if (withAttested && ownerOnly(s)) out.push(`<span class="st nm2" title="${OWNER_ONLY_TIP}">Team: owner only</span>`);
+  else if (withAttested && teamSize(s) > 1) out.push(`<span class="st att" title="Team wallets declared on chain with SetTeam">${CHECK}Team declared</span>`);
   if (s.self_reported) out.push('<span class="st self" title="Published by the realm\'s own namespace owner">Self-reported</span>');
   else if (withAttested) out.push(`<span class="st att" title="Published by an attestor; the input hash can be recomputed">${CHECK}Attested</span>`);
   const d = openDisputes(s);
@@ -399,7 +405,7 @@ function realmPage(k) {
     </div>
     <div class="side">
       <div class="box"><h3>Prize check</h3><p class="s">Builder Retention Prize, organic wallets only.</p>${prize}
-        <div class="actions"><a class="btn" href="#/eligible/${esc(r.path)}">Full prize check</a></div></div>
+        <div class="actions">${ownerOnly(s) ? `<a class="btn" href="#/add/${esc(r.path)}" title="${OWNER_ONLY_TIP}">Your realm? Declare the team</a>` : ""}<a class="btn" href="#/eligible/${esc(r.path)}">Full prize check</a></div></div>
       <div class="box" id="verify"><h3>Verify it</h3><p class="s">Recompute the snapshot with the open collector (Python 3, no dependencies) and compare the hash stored on chain.</p>
         ${copyable(verify)}
         <dl class="kv"><dt>Input hash</dt><dd>${esc(s.data_hash)}</dd>${s.wallets_root ? `<dt>Wallets root</dt><dd>${esc(s.wallets_root)}</dd>` : ""}<dt>Blocks</dt><dd>${num(s.from)} to ${num(s.to)}</dd><dt>Ends</dt><dd>${esc(mdate(s.date, true))}</dd><dt>Team on chain</dt><dd>${r.team ? esc(r.team) : "not declared"}</dd></dl>
@@ -442,8 +448,8 @@ function eligible(prefill) {
     history.replaceState(null, "", "#/eligible/" + p);
     const r = DB.realms.find((x) => x.path === p && x.network === "mainnet") || DB.realms.find((x) => x.path === p);
     if (!r) {
-      out.innerHTML = `<div class="verdict wide"><b class="vt">Not tracked yet.</b><p>Footfall has no snapshot for <span class="mono">${esc(p)}</span>. Register it from the namespace owner's wallet and an attestor will measure it.</p>
-      ${copyable(`gnokey maketx call -pkgpath ${DB.sources[0].registry} -func Register -args mainnet -args ${p} -gas-fee 1000000ugnot -gas-wanted 20000000 -broadcast -chainid gnoland-1 -remote https://rpc.gno.land:443 <your key>`)}</div>`;
+      out.innerHTML = `<div class="verdict wide"><b class="vt">Not tracked yet.</b><p>Footfall has no snapshot for <span class="mono">${esc(p)}</span>. The namespace owner can register it in two wallet signatures.</p>
+      <a class="btn pri" href="#/add/${esc(p)}">Add this realm</a></div>`;
       Motion.result(out);
       return;
     }
@@ -456,7 +462,7 @@ function eligible(prefill) {
     const rows = [
       ruleRow(measured ? u >= PRIZE.users : null, "50 unique addresses", measured ? `${num(u)} / 50` : "n/a", "Distinct wallets in the snapshot range, without the team and wallets it funded"),
       ruleRow(measured ? m >= PRIZE.mau : null, "20 monthly active addresses", measured ? `${num(m)} / 20` : "n/a", "Organic wallets active in the last 30 days of the range"),
-      ruleRow(measured ? true : null, "Team-funded wallets excluded", measured ? "yes" : "n/a", measured ? "Team declared on chain or namespace owner; wallets it funded are removed" : "Organic numbers were not measured in this snapshot"),
+      ruleRow(measured ? true : null, "Team-funded wallets excluded", measured ? (ownerOnly(base) ? "owner only" : "yes") : "n/a", measured ? (ownerOnly(base) ? OWNER_ONLY_TIP : "Team declared on chain with SetTeam; those wallets and the wallets they funded are removed") : "Organic numbers were not measured in this snapshot"),
       ruleRow(att ? true : false, "Measured by an attestor", att ? "yes" : "no", att ? "Not self-reported, and the input hash can be recomputed" : "Only self-reported numbers so far"),
       ruleRow(blocking.length ? false : true, "No blocking dispute", blocking.length ? blocking.length : "none", blocking.length ? "An attestor dispute or a proven one is open" : "Nothing open that blocks a payout"),
     ];
@@ -681,6 +687,74 @@ function setupSearch() {
   });
 }
 
+// Add a realm: Register and SetTeam signed in Adena, with gnoweb and gnokey as fallbacks.
+const MAINNET = { chainId: "gnoland-1", name: "Gno.land mainnet", rpc: "https://rpc.gno.land:443", gnoweb: "https://gno.land" };
+const registryPath = () => ((DB.sources || []).find((s) => s.name === "mainnet") || {}).registry || "gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5";
+const cleanPath = (p) => { p = (p || "").trim().replace(/^https?:\/\/[^/]+/, "").replace(/\$.*$/, "").replace(/^\/?r\//, "gno.land/r/").replace(/^\//, ""); return p && !p.startsWith("gno.land/") ? "gno.land/" + p : p; };
+const cleanTeam = (w) => (w || "").split(/[\s,]+/).filter(Boolean).join(",");
+const validPath = (p) => /^gno\.land\/r\/[a-z0-9_]+(\/[a-z0-9_.\-]+)+$/i.test(p);
+const validTeam = (w) => !w || w.split(",").every((a) => /^g1[0-9a-z]{38}$/.test(a));
+function helpLink(func, args) {
+  const q = Object.entries(args).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
+  return `${MAINNET.gnoweb}/${registryPath().replace(/^gno\.land\//, "")}$help&func=${func}${q}`;
+}
+const gnokeyCmd = (func, args) => `gnokey maketx call -pkgpath "${registryPath()}" -func "${func}" ${args.map((a) => `-args "${a}"`).join(" ")} -gas-fee 1000000ugnot -gas-wanted 20000000 -broadcast -chainid ${MAINNET.chainId} -remote ${MAINNET.rpc} <your key>`;
+async function adenaCall(func, args) {
+  const w = window.adena;
+  if (!w) throw new Error("Adena is not installed in this browser. Use the gnoweb link or the gnokey command below.");
+  const est = await w.AddEstablish("Footfall");
+  if (est.status !== "success" && est.status !== "already_connected" && est.type !== "ALREADY_CONNECTED") throw new Error(est.message || "Connection refused in Adena.");
+  let sw = await w.SwitchNetwork(MAINNET.chainId);
+  if (sw.status !== "success" && sw.type !== "REDUNDANT_CHANGE_REQUEST") {
+    await w.AddNetwork({ chainId: MAINNET.chainId, chainName: MAINNET.name, rpcUrl: MAINNET.rpc });
+    sw = await w.SwitchNetwork(MAINNET.chainId);
+  }
+  const acc = await w.GetAccount();
+  if (acc.status !== "success") throw new Error("Adena did not share an account.");
+  const r = await w.DoContract({ messages: [{ type: "/vm.m_call", value: { caller: acc.data.address, send: "", pkg_path: registryPath(), func, args } }], gasFee: 1000000, gasWanted: 20000000 });
+  if (r.status !== "success") throw new Error(r.message || "The transaction was not sent.");
+  return r.data && (r.data.hash || r.data.txHash);
+}
+function addRealm(prefill) {
+  app.innerHTML = `
+  <div class="wrap">
+  <section class="page-h">
+    <h1>Add your realm in two signatures</h1>
+    <p>Sign from the wallet that owns the realm's namespace. <b>Register</b> puts the realm on the board so an attestor measures it. <b>SetTeam</b> lists your own wallets, so they and every wallet they funded stay out of the organic count. You pay only gas and the storage deposit, from your wallet.</p>
+  </section>
+  <form class="add" novalidate>
+    <label>Realm path<input name="p" placeholder="gno.land/r/you/app" autocomplete="off" spellcheck="false" value="${esc(cleanPath(prefill))}"></label>
+    <label>Your team wallets <small>optional, comma-separated g1 addresses you or your team control</small><textarea name="w" rows="2" spellcheck="false" placeholder="g1..., g1..."></textarea></label>
+  </form>
+  <ol class="add-steps" id="steps"></ol>
+  <p class="muted">Not sure the realm is already tracked? <a href="#/eligible">Check it first</a>. Want numbers today instead of waiting for an attestor? Run the collector yourself and publish them as self-reported: <a href="https://github.com/lavinialencar/footfall/blob/main/docs/verify.md">how</a>.</p>
+  </div>`;
+  const form = app.querySelector("form"), steps = app.querySelector("#steps");
+  const draw = () => {
+    const p = cleanPath(form.p.value), w = cleanTeam(form.w.value);
+    const okP = validPath(p), okW = validTeam(w);
+    const step = (n, func, args, argObj, what, ready, why) => `<li class="box"><div class="sh"><h3><span class="n">${n}</span>${func}</h3><span class="s">${what}</span></div>
+      ${ready ? `<div class="row"><button class="btn pri" type="button" data-f="${func}" data-a='${esc(JSON.stringify(args))}'>Sign in Adena</button><a class="btn" href="${esc(helpLink(func, argObj))}" target="_blank" rel="noopener">Open prefilled in gnoweb</a></div><p class="st-msg" aria-live="polite"></p>
+      <details><summary>Or with gnokey</summary>${copyable(gnokeyCmd(func, args))}</details>` : `<p class="s">${why}</p>`}</li>`;
+    steps.innerHTML =
+      step(1, "Register", ["mainnet", p], { network: "mainnet", path: p }, "Puts the realm on the board.", okP, p ? "That does not look like a realm path. It starts with gno.land/r/." : "Type the realm path above.") +
+      step(2, "SetTeam", ["mainnet", p, w], { network: "mainnet", path: p, wallets: w }, "Leaves your own wallets out of the organic count.", okP && okW && w, !okW ? "One of the wallets is not a g1 address." : "Add your team wallets above. Without them, only the namespace owner is left out and the organic count is an upper bound.");
+  };
+  form.addEventListener("input", draw);
+  steps.addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-f]");
+    if (!b) return;
+    const msg = b.closest("li").querySelector(".st-msg");
+    b.disabled = true; msg.textContent = "Waiting for Adena…";
+    try {
+      const hash = await adenaCall(b.dataset.f, JSON.parse(b.dataset.a));
+      msg.innerHTML = `Sent${hash ? `: <a href="https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hash)}" target="_blank" rel="noopener">see it on GnoScan</a>` : "."}`;
+    } catch (err) { msg.textContent = err.message || String(err); }
+    b.disabled = false;
+  });
+  draw();
+}
+
 function route() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
   const [page, ...rest] = h.split("/");
@@ -692,6 +766,7 @@ function route() {
   if (page === "realm") realmPage(rest.join("/"));
   else if (page === "eligible") eligible(rest.join("/"));
   else if (page === "how") how();
+  else if (page === "add") addRealm(rest.join("/"));
   else home();
   if (page !== "" && page !== undefined) document.getElementById("q").value = "";
   if (window.ScrollTrigger) ScrollTrigger.refresh();

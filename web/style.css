@@ -373,3 +373,18 @@ table.snaps tr.rv td:last-child{text-decoration:none}
 .box p.s,.verdict p{overflow-wrap:anywhere}
 td.pzc{white-space:nowrap}
 .page-h .mono,.verdict .mono{overflow-wrap:anywhere}
+
+.add{display:grid;gap:16px;margin:8px 0 24px;max-width:760px}
+.add label{display:grid;gap:8px;font-weight:600;font-size:15px}
+.add label small{font-weight:400;color:var(--mut);font-size:13px}
+.add input,.add textarea{width:100%;font:inherit;font-family:var(--mono,ui-monospace,monospace);font-size:14px;color:var(--tx);background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:12px 14px;resize:vertical}
+.add input:focus,.add textarea:focus{outline:2px solid #FF5A1F;outline-offset:1px}
+.add-steps{display:grid;gap:16px;padding:0;margin:0 0 24px;max-width:760px}
+.add-steps li{list-style:none}
+.add-steps h3 .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#FF5A1F;color:#151412;font-size:14px;margin-right:10px}
+.add-steps .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.add-steps details{margin-top:14px}
+.add-steps summary{cursor:pointer;color:var(--mut);font-size:14px}
+.add-steps .st-msg{margin-top:10px;font-size:14px;color:var(--mut)}
+.add-steps .st-msg:empty{display:none}
+.top nav a{white-space:nowrap}

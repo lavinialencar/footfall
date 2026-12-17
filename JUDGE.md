@@ -47,6 +47,8 @@ The hackathon page judges four criteria: technical quality, user appeal, creativ
 | Useful without changing your realm | `Register` works on any realm path ([F:151](https://github.com/lavinialencar/footfall/blob/d9da337/realm/footfall.gno#L151)); numbers go back to the realm's first call |
 | One line to show your numbers | `footfall.Badge("gno.land/r/you/app")` ([F:723](https://github.com/lavinialencar/footfall/blob/d9da337/realm/footfall.gno#L723)), live in the example realm above |
 | A site for people who do not use gnoweb | [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) lists every tracked realm with its history and prize check, rebuilt from the registries every six hours ([`web/`](https://github.com/lavinialencar/footfall/tree/d9da337/web)) |
+| Add a realm without a terminal | [the add page](https://lavinialencar.github.io/footfall/#/add) signs `Register` and `SetTeam` in Adena, and gives a prefilled gnoweb form and a `gnokey` command for wallets without Adena ([`web/app.js`](https://github.com/lavinialencar/footfall/blob/main/web/app.js), `addRealm`) |
+| Says how much to trust the organic count | realms with no declared team carry a **Team: owner only** label on their page and in the prize check, because only the owner and the wallets it funded are left out; the page links the owner straight to `SetTeam` |
 | Clickable from gnoweb | each realm page has "Confirm this snapshot" and "Dispute it" links built with `txlink`, so a wallet can act without typing a command |
 | Answers a question Gno already asks | the Builder Retention Prize counts unique and monthly active addresses and excludes team-funded wallets. Footfall counts the same things the same way |
 
