@@ -65,5 +65,21 @@ class MergeTest(unittest.TestCase):
         self.assertNotIn("_ranges", r)
 
 
+
+class BadgeTest(unittest.TestCase):
+    def test_organic_when_measured_else_says_team_not_declared(self):
+        s = snap(1, 10, 40)
+        s["organic_mau"] = 36
+        self.assertEqual(bd.badge_value(realm("gno.land/r/a", [s]))[0], "36 organic monthly active")
+        s2 = snap(1, 10, 40)
+        s2["organic_mau"] = -1
+        self.assertIn("team not declared", bd.badge_value(realm("gno.land/r/a", [s2]))[0])
+        self.assertEqual(bd.badge_value(realm("gno.land/r/a", [snap(1, 10, 5, revoked=True)]))[0], "not measured")
+
+    def test_svg_escapes_and_sizes(self):
+        svg = bd.badge_svg("footfall", "a<b", "#FF5A1F")
+        self.assertIn("a&lt;b", svg)
+        self.assertTrue(svg.startswith("<svg") and 'height="20"' in svg)
+
 if __name__ == "__main__":
     unittest.main()

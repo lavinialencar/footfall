@@ -3,3 +3,4 @@ __pycache__/
 !docs/data/*.json
 !docs/assets/fonts/widths.json
 .DS_Store
+web/badge/

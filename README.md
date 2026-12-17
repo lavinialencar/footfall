@@ -7,7 +7,7 @@
 <a href="docs/method.md"><img src="docs/assets/btn-docs.svg" alt="Method" height="44"></a>
 </p>
 
-**Live site:** [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) shows every tracked realm, its weekly history and its prize check, rebuilt from the registries on chain every six hours. A realm's owner can [add it in two wallet signatures](https://lavinialencar.github.io/footfall/#/add) (`Register`, then `SetTeam`) from Adena, with prefilled gnoweb links and `gnokey` commands as fallbacks.
+**Live site:** [lavinialencar.github.io/footfall](https://lavinialencar.github.io/footfall/) shows every tracked realm, its weekly history and its prize check, rebuilt from the registries on chain every six hours. A realm's owner can [add it in two wallet signatures](https://lavinialencar.github.io/footfall/#/add) (`Register`, then `SetTeam`) from Adena, with prefilled gnoweb links and `gnokey` commands as fallbacks. Every realm page also gives a README badge (`badge/<network>/<path>.svg`) with its organic monthly actives, refreshed with the site, and warns when one wallet makes half the calls or more.
 
 **For judges:** [JUDGE.md](JUDGE.md) maps each judging criterion to code, tests and live links.
 
@@ -23,7 +23,7 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **182** (realm 66 plus 26 golden filetests, walletset package 13, grants realm 16 plus 11 filetests, example realm 5, collector 39, site data builder 6), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **184** (realm 66 plus 26 golden filetests, walletset package 13, grants realm 16 plus 11 filetests, example realm 5, collector 39, site data builder 8), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realms use only `gno.land/p/nt` and `gno.land/p/moul/txlink`, the collector only the Python standard library |
 

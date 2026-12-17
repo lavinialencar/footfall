@@ -279,11 +279,60 @@ def merge(per_source):
     return out
 
 
+def _w(s):
+    """Rough width in px of `s` in 11px Verdana, the usual README badge font."""
+    return sum(7.5 if c in "MWmw" else 4.0 if c in "il.,:;|!' " else 6.6 for c in s)
+
+
+def badge_svg(label, value, color):
+    """A flat 20px README badge, in the same shape as the common shields."""
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    lw, vw = int(_w(label)) + 12, int(_w(value)) + 12
+    w = lw + vw
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="20" role="img" '
+            f'aria-label="{esc(label)}: {esc(value)}"><title>{esc(label)}: {esc(value)}</title>'
+            f'<clipPath id="r"><rect width="{w}" height="20" rx="3"/></clipPath><g clip-path="url(#r)">'
+            f'<rect width="{lw}" height="20" fill="#1C1A17"/><rect x="{lw}" width="{vw}" height="20" fill="{color}"/></g>'
+            f'<g fill="#fff" text-anchor="middle" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11">'
+            f'<text x="{lw / 2}" y="14">{esc(label)}</text><text x="{lw + vw / 2}" y="14">{esc(value)}</text></g></svg>')
+
+
+def badge_value(realm, na=-1):
+    """What the badge says for a realm: organic monthly actives when measured."""
+    live = [s for s in realm.get("snapshots", []) if not s.get("revoked")]
+    if not live:
+        return "not measured", "#6B655C"
+    s = live[-1]
+    if s.get("organic_mau", na) != na:
+        return f"{s['organic_mau']:,} organic monthly active", "#FF5A1F"
+    return f"{s.get('mau', 0):,} monthly active, team not declared", "#6B655C"
+
+
+def write_badges(realms, root):
+    """One SVG per realm at badge/<network>/<path>.svg next to the site."""
+    n = 0
+    for r in realms:
+        value, color = badge_value(r)
+        f = os.path.join(root, "badge", r["network"], r["path"] + ".svg")
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, "w") as out:
+            out.write(badge_svg("footfall", value, color))
+        n += 1
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", action="append", help="name=rpc,registry,gnoweb[,chain id]")
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--badges-only", action="store_true", help="only write the README badges from the existing data")
     a = ap.parse_args()
+    site = os.path.dirname(os.path.dirname(os.path.abspath(a.out)))
+    if a.badges_only:
+        with open(a.out) as f:
+            n = write_badges(json.load(f)["realms"], site)
+        print(f"wrote {n} badges", file=sys.stderr)
+        return 0
     specs = a.source or [s for s in os.environ.get("FOOTFALL_SOURCES", "").split(";") if s] or DEFAULT_SOURCES
     sources = [parse_source(s) for s in specs]
 

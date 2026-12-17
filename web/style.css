@@ -388,3 +388,6 @@ td.pzc{white-space:nowrap}
 .add-steps .st-msg{margin-top:10px;font-size:14px;color:var(--mut)}
 .add-steps .st-msg:empty{display:none}
 .top nav a{white-space:nowrap}
+.conc{margin-top:12px;padding:10px 12px;border:1px solid rgba(244,162,140,.45);background:var(--warn-bg);color:var(--warn);border-radius:8px;font-size:13px;line-height:1.5}
+.badge-prev{margin:10px 0}
+.badge-prev img{display:block;height:20px}

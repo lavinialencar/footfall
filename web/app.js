@@ -317,6 +317,14 @@ function copyable(cmd) {
   return `<div class="cmd">${esc(cmd)}<button class="copy" type="button">Copy</button></div>`;
 }
 
+const CONC = 500; // permille: one wallet making half the calls or more
+const concNote = (s) => (s && !isNA(s.top1_share) && s.top1_share >= CONC
+  ? `<p class="conc">One wallet makes ${pm(s.top1_share)} of all calls. The grants rule counts wallets, not calls, so this does not block the prize, but most of this realm's activity comes from one address.</p>`
+  : "");
+const SITE = "https://lavinialencar.github.io/footfall/";
+const badgeUrl = (r) => `${SITE}badge/${r.network}/${r.path}.svg`;
+const badgeMd = (r) => `[![Footfall](${badgeUrl(r)})](${SITE}#/realm/${key(r)})`;
+
 function ruleRow(ok, label, val, sub) {
   return `<div class="rule"><span class="ck ${ok == null ? "" : ok ? "ok" : "no"}">${ok == null ? DOT : ok ? CHECK : CROSS}</span><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><span class="v">${val}</span></div>`;
 }
@@ -384,6 +392,7 @@ function realmPage(k) {
        ${ruleRow(onMain, "Runs on mainnet", onMain ? "yes" : "no")}
        <div class="ph">Month 3<span>${barsMet(p, BAR3)} of 3</span></div>${rules(BAR3)}
        <div class="ph">Month 6<span>${barsMet(p, BAR6)} of 3</span></div>${rules(BAR6)}
+       ${concNote(s)}
        <p class="s" style="margin-top:12px">Direct calls are the organic ones: calls times the organic share, as the registry counts them. The launch date is not in the data, so both bars show.</p>`
     : `<p class="s" style="margin-top:12px">Organic numbers were not published for this realm, so the prize bars cannot be checked yet. The namespace owner can declare the team with one call to the registry.</p>`;
   const legend = (list) => `<div class="legend">${list.map((w) => `<span style="color:${w.color}"><i class="${w.dash ? "dash" : ""}" style="background:${w.color}"></i><span style="color:var(--mut)">${esc(w.name)}</span></span>`).join("")}</div>`;
@@ -414,6 +423,9 @@ function realmPage(k) {
           <a class="btn" href="${esc(txURL(r, "Dispute", { network: r.network, path: r.path, toHeight: s.to }))}">Dispute it</a>
           <a class="btn" href="${esc(regURL(r))}">Registry page</a>
         </div></div>
+      <div class="box"><h3>Badge for your README</h3><p class="s">Shows the latest organic monthly actives and links back here. It refreshes with the site, every six hours.</p>
+        <p class="badge-prev"><img src="${esc(`badge/${r.network}/${r.path}.svg`)}" alt="Footfall badge" height="20" loading="lazy"></p>
+        ${copyable(badgeMd(r))}</div>
     </div>
   </div>
   ${disputes.length ? `<div class="sub"><div class="sh"><h2>Disputes</h2></div>${disputes.map((d) => `<div class="dispute ${d.dismissed ? "dismissed" : ""}"><b>${d.proven ? "Proven on chain" : d.dismissed ? "Dismissed" : "Open"}</b>, snapshot ending at block ${num(d.to)}, by <span class="mono">${esc(d.by)}</span><br>${esc(d.reason)}${d.dismissed ? `<br><span class="muted">Dismissed: ${esc(d.dismiss_reason)}</span>` : ""}</div>`).join("")}</div>` : ""}
@@ -468,7 +480,7 @@ function eligible(prefill) {
     ];
     const ok = measured && u >= PRIZE.users && m >= PRIZE.mau && att && !blocking.length;
     const onchain = r.eligible ? `<p class="muted">On chain, <span class="mono">IsEligible</span> answers: ${r.eligible.ok ? "yes" : "no"}${r.eligible.reason ? ", " + esc(r.eligible.reason) : ""}.</p>` : `<p class="muted">Computed from the published numbers. The registry this realm comes from predates <span class="mono">IsEligible</span>, which newer registries answer on chain.</p>`;
-    out.innerHTML = `<div class="box"><h3>${esc(names(r).name)}</h3><p class="s">${esc(netName(r.network))}, <span class="mono">${esc(r.path)}</span></p><div style="margin-top:8px">${rows.join("")}</div></div>
+    out.innerHTML = `<div class="box"><h3>${esc(names(r).name)}</h3><p class="s">${esc(netName(r.network))}, <span class="mono">${esc(r.path)}</span></p><div style="margin-top:8px">${rows.join("")}</div>${concNote(base)}</div>
       <div class="verdict ${measured ? (ok ? "yes" : "no") : ""}"><b class="vt">${!measured ? "Cannot tell yet." : ok ? "On track for the prize floor." : "Not there yet."}</b><p>Snapshot ending ${esc(mdate(base.date, true))} on ${esc(netName(r.network))}, blocks ${num(base.from)} to ${num(base.to)}.</p>${onchain}
       <a class="btn" href="#/realm/${esc(key(r))}">See its history and verify it</a></div>`;
     Motion.result(out);

@@ -31,6 +31,8 @@ jobs:
           python-version: "3.12"
       - name: Read the registries
         run: python3 web/build-data.py || echo "registry unreachable; publishing the committed data"
+      - name: README badges
+        run: python3 web/build-data.py --badges-only
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
