@@ -259,7 +259,7 @@ scripts/contract.py generates realm/contract_test.gno from the collector
 ## Develop
 
 ```bash
-scripts/test.sh   # walletset (13), realm (66 tests, 26 filetests), example realm (5), grants (16, 11 filetests), collector (37), site data builder (6), plus gno lint
+scripts/test.sh   # walletset (13), realm (66 tests, 26 filetests), example realm (5), grants (16, 11 filetests), collector (39), site data builder (8), plus gno lint
 ```
 
 The collector and the realm are written in two languages, so a mismatch between them only shows up when a real transaction fails. `scripts/contract.py` closes that gap: it runs edge cases (no calls, only the team, unmeasured, a busy realm with a bot) through the collector's own code and writes the resulting `Attest` calls into `realm/contract_test.gno`, which `gno test` signs against the realm. CI also fails if that file is out of date with the collector.
