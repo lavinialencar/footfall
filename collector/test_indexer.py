@@ -81,6 +81,20 @@ class Funding(unittest.TestCase):
         self.assertEqual(got, {wallet(1): 30})
 
 
+    def test_two_hops_follow_the_funded_wallets_own_sends(self):
+        # owner pays w1, w1 pays w2 and sends back to the owner; w3 is unrelated
+        txs = [send(10, OWNER, wallet(1)), send(20, wallet(1), wallet(2)),
+               send(25, wallet(1), OWNER), send(30, wallet(3), wallet(4))]
+        idx = FakeIndexer(txs)
+        self.assertEqual(idx.funded_by([OWNER], 1, 1000), {wallet(1): 10})
+        self.assertEqual(idx.funded_by([OWNER], 1, 1000, hops=2), {wallet(1): 10, wallet(2): 20})
+
+    def test_method_records_the_hops(self):
+        self.assertIn("funded=1hop", ff.method_string("mainnet", 35, False, {OWNER}))
+        self.assertIn("funded=2hop", ff.method_string("mainnet", 35, False, {OWNER}, 2))
+        self.assertIn("funded=off", ff.method_string("mainnet", 35, True, {OWNER}, 2))
+
+
 class Clock(unittest.TestCase):
     def test_interpolates_between_samples(self):
         c = ff.Clock(FakeIndexer([]), 1, 100_000, step=20_000)

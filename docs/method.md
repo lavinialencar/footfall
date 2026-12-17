@@ -38,6 +38,8 @@ Organic numbers need to know who the team is. Footfall uses two public sources a
 
 Then it traces **one hop of funding**: every wallet that received coins from a team wallet through a bank send, at any time up to the end of the range. Those wallets are excluded too. A wallet the team paid to click is not an organic user.
 
+`--funded-hops 2` (up to 3) goes one step further: it also excludes the wallets that the funded wallets themselves sent coins to, which catches a team that pays testers through an intermediate wallet. The default stays at one hop, so every published snapshot recomputes as before. The method field records the choice (`funded=2hop`), and `verify` reads it back. It also warns when the snapshot was made by a different collector version than the one running, so a difference caused by the collector itself is not filed as a dispute.
+
 For `vinalize`, the team is one wallet, and **every one of the 21 wallets that called the realm is either that wallet or one it had sent coins to**. Organic users: **0**. On a testnet this is expected, since owners fund the wallets they test with; it is used here because it shows the funding rule at work, not as a judgment of the realm.
 
 When there is no team to exclude (a named namespace with no declaration), organic numbers are **not measured** and print as n/a. Counting everyone as organic would always give 100%, which says nothing.

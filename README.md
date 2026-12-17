@@ -17,13 +17,13 @@
 
 It works on **any realm, on testnet or mainnet, with no change to its code**, over any block range back to the realm's first call. Published snapshots use a 35-day window.
 
-**Limits, up front:** the counting runs off chain, in an open collector anyone can rerun; snapshots cover 35 days of direct `MsgCall` messages; funding is traced one hop; one attestor publishes on mainnet today; and a realm whose owner has not declared a team with `SetTeam` leaves out only the owner and the wallets it funded, so its organic count is an upper bound. The site labels those realms **Team: owner only**. [All limits](#known-limits).
+**Limits, up front:** the counting runs off chain, in an open collector anyone can rerun; snapshots cover 35 days of direct `MsgCall` messages; funding is traced one hop by default (`--funded-hops 2` follows a second); one attestor publishes on mainnet today; and a realm whose owner has not declared a team with `SetTeam` leaves out only the owner and the wallets it funded, so its organic count is an upper bound. The site labels those realms **Team: owner only**. [All limits](#known-limits).
 
 | Live now | |
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **180** (realm 66 plus 26 golden filetests, walletset package 13, grants realm 16 plus 11 filetests, example realm 5, collector 37, site data builder 6), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **182** (realm 66 plus 26 golden filetests, walletset package 13, grants realm 16 plus 11 filetests, example realm 5, collector 39, site data builder 6), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realms use only `gno.land/p/nt` and `gno.land/p/moul/txlink`, the collector only the Python standard library |
 
@@ -219,7 +219,7 @@ Reading is free: badges, pages and `verify` need no account. Registering a realm
 ## Known limits
 
 1. **Direct calls only.** `MsgRun` scripts and realm-to-realm calls do not reach the realm as a `MsgCall`, so realms used mostly through other realms are undercounted.
-2. **Funding is traced one hop**, through bank sends. Coins moved through a realm or a second wallet are not followed.
+2. **Funding is traced one hop by default**, through bank sends. `--funded-hops 2` (or 3) also follows the sends of the wallets the team paid; the choice is written into the snapshot's method (`funded=2hop`), and `verify` reads it back, so the deeper count stays reproducible. Coins moved through a realm are not followed. Rechecked with two hops at block 2,286,092, the two mainnet realms that pass the grants rule keep the same organic monthly actives: wbubble 36, bubblerumble6 20.
 3. **Footfall counts addresses**, as the chain does. Session keys can make one person look like several wallets.
 4. **Block times are interpolated** from headers sampled every 20,000 blocks, so a chain halt inside one gap (Onyx stopped for about an hour on 2026-12-14 to upgrade) is spread across it. Heights, and so the hash, are exact; only the dates of single calls can be off by that much.
 5. **Self-reported snapshots are only as good as their checks.** The owner chooses the team it declares. The hash makes the numbers checkable, the team each snapshot used is stored with it, and the page keeps the `self` flag next to the number of confirmations from wallets outside the team; the owner, the team, the realm itself and the attestor cannot confirm. A self-reported snapshot must end at least 10,000 blocks after the previous one, and it never blocks an attestor, whose snapshots are ordered among themselves. Once an attestor measures a realm, its owner can no longer self-report it.

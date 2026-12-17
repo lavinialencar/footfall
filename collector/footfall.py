@@ -192,21 +192,36 @@ class Indexer:
             if log:
                 log(f"  blocks {lo:>9,} to {hi:>9,}: {n:,} {label}")
 
-    def funded_by(self, senders, start, end, log=None):
-        """Addresses that received coins from any of `senders` (one hop, bank sends),
-        with the first height they were funded at."""
+    def funded_by(self, senders, start, end, log=None, hops=1):
+        """Addresses that received coins from any of `senders` through bank sends, with the
+        first height they were funded at. hops=1 follows the team's own sends; each extra hop
+        also follows the sends of the wallets found in the previous hop."""
+        known = set(senders)
         funded = {}
+        frontier = sorted(known)
+        for _ in range(max(1, hops)):
+            found = self._sends_from(frontier, known, start, end, log)
+            for to, h in found.items():
+                funded[to] = min(funded.get(to, h), h)
+            known |= set(found)
+            frontier = sorted(found)
+            if not frontier:
+                break
+        return funded
+
+    def _sends_from(self, sources, exclude, start, end, log=None):
+        out = {}
         fields = "block_height messages{ typeUrl value{ ...on BankMsgSend{ from_address to_address } } }"
-        for s in senders:
+        for s in sources:
             msg_filter = 'BankMsgSend:{from_address:{eq:"%s"}}' % s
             for tx in self.walk(msg_filter, fields, start, end, 250_000, log, f"txs from {s[:10]}"):
                 for m in tx["messages"]:
                     v = m.get("value") or {}
                     # the indexer filter also returns other message types: keep real sends from s
                     to = v.get("to_address")
-                    if m.get("typeUrl") == "send" and v.get("from_address") == s and to not in senders:
-                        funded[to] = min(funded.get(to, tx["block_height"]), tx["block_height"])
-        return funded
+                    if m.get("typeUrl") == "send" and v.get("from_address") == s and to not in exclude:
+                        out[to] = min(out.get(to, tx["block_height"]), tx["block_height"])
+        return out
 
 
 def qeval(rpc, expr):
@@ -525,10 +540,10 @@ def top_funcs(functions):
     return out
 
 
-def method_string(net, days, no_funded, team):
+def method_string(net, days, no_funded, team, hops=1):
     """How to recompute: collector version, network, window, funding rule, team size."""
     th = hashlib.sha256(",".join(sorted(team)).encode()).hexdigest()[:12]
-    return (f"footfall/{VERSION} net={net} days={days} funded={'off' if no_funded else '1hop'} "
+    return (f"footfall/{VERSION} net={net} days={days} funded={'off' if no_funded else f'{hops}hop'} "
             f"team={len(team)}:{th}")
 
 
@@ -566,7 +581,7 @@ def root_cmd(net, realm, to_height, root, key, footfall_pkg=FOOTFALL_PKG):
 # --------------------------------------------------------------------------
 
 def collect(realm, net, start=None, end=None, days=35, extra_team=(), no_funded=False,
-            steps=(), footfall_pkg=FOOTFALL_PKG, use_chain_team=True, log=None, strict=False):
+            steps=(), footfall_pkg=FOOTFALL_PKG, use_chain_team=True, log=None, strict=False, hops=1):
     """Everything a snapshot needs: range, calls, team, metrics and the input hash."""
     idx = Indexer(NETWORKS[net]["indexer"])
     end = end or idx.latest_height() - 300  # leave room for the indexer to catch up
@@ -599,7 +614,7 @@ def collect(realm, net, start=None, end=None, days=35, extra_team=(), no_funded=
             if log:
                 log(f"  could not read the declared team: {e}")
         team |= {w for w in declared.split(",") if w}
-    funded = set() if no_funded or not team else set(idx.funded_by(sorted(team), 1, end, log))
+    funded = set() if no_funded or not team else set(idx.funded_by(sorted(team), 1, end, log, hops=hops))
     if log:
         log(f"  team wallets: {len(team)} (declared on-chain: {len([w for w in declared.split(',') if w])}), "
             f"wallets they funded: {len(funded)}")
@@ -615,14 +630,14 @@ def collect(realm, net, start=None, end=None, days=35, extra_team=(), no_funded=
         note = f"Team: {len(team)} wallet(s), {len(funded)} funded by them."
     return {"network": net, "realm": realm, "range": rng, "team": sorted(team),
             "funded": sorted(funded), "metrics": m, "note": note,
-            "method": method_string(net, days, no_funded, team)}
+            "method": method_string(net, days, no_funded, team, hops)}
 
 
 def cmd_report(a, log):
     r = collect(a.realm, a.network, a.from_height, a.to_height, a.days,
                 [t.strip() for t in a.team.split(",") if t.strip()], a.no_funded,
                 [s for s in a.steps.split(",") if s], a.footfall, not a.no_chain_team, log,
-                strict=a.cmd == "attest" and not a.no_chain_team)
+                strict=a.cmd == "attest" and not a.no_chain_team, hops=a.funded_hops)
     m, rng = r["metrics"], r["range"]
     if a.json:
         with open(a.json, "w") as f:
@@ -660,6 +675,12 @@ def cmd_verify(a, log):
     if method:
         print(f"  method: {method}")
     no_funded = a.no_funded or "funded=off" in method
+    hm = re.search(r"funded=(\d)hop", method)
+    hops = int(hm.group(1)) if hm else 1
+    vm = re.search(r"footfall/(\S+)", method)
+    if vm and vm.group(1) != VERSION:
+        print(f"  note: this snapshot was made by collector {vm.group(1)} and you are running {VERSION}; "
+              "a difference can come from the collector itself, so rerun with that release before disputing")
 
     # v4 stores the team each snapshot was computed with; older realms only know today's team
     try:
@@ -669,7 +690,7 @@ def cmd_verify(a, log):
     except SystemExit:
         team_then = None
     r = collect(a.realm, a.network, onchain["from"], onchain["to"], a.days, team_then or [], no_funded,
-                (), a.footfall, team_then is None, log, strict=True)
+                (), a.footfall, team_then is None, log, strict=True, hops=hops)
     then = re.search(r"team=(\S+)", method)
     now = re.search(r"team=(\S+)", r["method"])
     if team_then is None and then and now and then.group(1) != now.group(1):
@@ -791,6 +812,9 @@ def main(argv=None):
         if name not in ("verify", "prove"):
             s.add_argument("--from-height", type=int, help="start block (overrides --days)")
             s.add_argument("--team", default="", help="extra team wallets, comma-separated")
+            s.add_argument("--funded-hops", type=int, choices=(1, 2, 3), default=1,
+                           help="how far to follow coins sent by the team: 1 = wallets the team paid (default), "
+                                "2 = also the wallets those paid; recorded in the snapshot method")
             s.add_argument("--no-chain-team", action="store_true", help="ignore the team declared on-chain")
             s.add_argument("--steps", default="", help="ordered funnel, e.g. Register,Deposit,Swap")
             s.add_argument("--json", help="write the JSON snapshot here")
