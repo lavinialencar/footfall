@@ -13,6 +13,14 @@
 
 **[Watch the 2:37 demo video](https://youtu.be/0aFmv5Hbl_0)**: the problem, the leaderboard, a snapshot recomputed to `MATCH`, a badge in another realm, and `IsEligible` answering live on mainnet.
 
+**Try it in 10 seconds, no wallet.** Ask the mainnet registry whether `wbubble` would pass a prize bar of 1 organic monthly active:
+
+```bash
+curl -s "https://rpc.gno.land/abci_query?path=%22vm/qeval%22&data=%22$(printf '%s' 'gno.land/r/g1gd6lz8u324jgrpaax3tghg07qqlyfjn0kfjhdt/footfall/v5.IsEligible("mainnet","gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/wbubble",1,0)' | base64 | tr -d '\n')%22" | grep -o '"Data": *"[^"]*"' | cut -d'"' -f4 | base64 -d
+```
+
+It prints `(true bool)` and `("organic monthly active 36, snapshot ending at block 2286092" string)`. Change `1` to `50` and it prints `(false bool)` and `("organic monthly active 36 is below 50" string)`.
+
 **Footfall is product analytics for Gno.land realms.** It reads the calls a realm received from the public indexer, counts the wallets behind them, checks whether they come back, and separates outside users from the team's own wallets. The result is published on-chain, where any realm can display it and anyone can recompute it.
 
 It works on **any realm, on testnet or mainnet, with no change to its code**, over any block range back to the realm's first call. Published snapshots use a 35-day window.
@@ -23,9 +31,25 @@ It works on **any realm, on testnet or mainnet, with no change to its code**, ov
 |---|---|
 | Realms tracked | **28** (12 on Gno.land mainnet, 16 on the Onyx testnet) |
 | Weekly snapshots | **77**, each one with a SHA-256 of its input |
-| Tests | **184** (realm 66 plus 26 golden filetests, walletset package 13, grants realm 16 plus 11 filetests, example realm 5, collector 39, site data builder 8), run by CI on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
+| Tests | **171** distinct tests (realm 53 plus 26 golden filetests, walletset 13, grants realm 16 plus 11 filetests, example realm 5, collector 39, site data builder 8). The 13 walletset tests also run inside the realm, which embeds the tree, so CI runs 184. CI runs them on every push against Gno v1.7.0 (mainnet) and v1.9.0-rc.2 (Onyx), including a contract test that signs the collector's own output against the realm [![test](https://github.com/lavinialencar/footfall/actions/workflows/test.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/test.yml) |
 | Daily public check | a scheduled GitHub Action recomputes the latest snapshot of every realm from the public indexer and compares numbers and hash. Its runs and logs are public, and anyone can rerun or fork it [![verify](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml/badge.svg)](https://github.com/lavinialencar/footfall/actions/workflows/verify.yml) |
 | Dependencies | no third-party packages: the realms use only `gno.land/p/nt` and `gno.land/p/moul/txlink`, the collector only the Python standard library |
+
+### Mainnet proof
+
+Every transaction below is on `gnoland-1`. Each hash links to the public RPC, which returns the block and the result.
+
+| What | Block | Transaction |
+|---|---|---|
+| `walletset` package published | 2,327,436 | [`X1vb1qCF…`](https://rpc.gno.land/tx?hash=0x5f5bdbd6a085094b7f2f51e7c1d410df50ac1c2fbfe08847fe5209bd98be5f98) |
+| Registry realm `footfall/v5` published | 2,327,762 | [`CyzZr4My…`](https://rpc.gno.land/tx?hash=0x0b2cd9af8332a847efa3966408ee98e560c741f90deb25869e2ec5c88fce4026) |
+| Example realm `footfall/example` published | 2,328,724 | [`johbI6nc…`](https://rpc.gno.land/tx?hash=0x8e885b23a9dcfbfbfdb8d79f28fa0763dabe10493b1a3e1589ec78987502a159) |
+| Grants realm `footfall/grants` published | 2,328,781 | [`otRjAydB…`](https://rpc.gno.land/tx?hash=0xa2d46303274122a5e09b7340b6a55acce606b5096ce6f608ecaae53a46d44816) |
+| First `Register` (28 in all) | 2,328,832 | [`FpBQCt9r…`](https://rpc.gno.land/tx?hash=0x1690500adf6b64921e125e1efc432e34036b63862cec1df97c6e03b0c7edf9ff) |
+| First `Attest` (77 in all) | 2,328,833 | [`Tv3OSB84…`](https://rpc.gno.land/tx?hash=0x4efdce481f386e284dde1e8533c8009016e7e2d6c8ba7d39e4c359fd75bbac41) |
+| First `AttachRoot`, the counted-wallets Merkle root (3 in all) | 2,331,341 | [`NSkEP4zA…`](https://rpc.gno.land/tx?hash=0x3529043f8cc0838faffd527baca7eaca20bc9bb1edcb8154351c365fd95712fe) |
+
+All 108 calls to `v5` so far come from the attestor wallet. No outside wallet has called `SetTeam`, `Confirm` or `Dispute` on mainnet yet, and the grants realm has not paid a round there: its payments are covered by filetests.
 
 ## The problem
 
